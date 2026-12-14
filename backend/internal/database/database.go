@@ -1,13 +1,17 @@
 package database
 
 import (
-	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
+	"log"
+
+	"database/sql"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-//Starting off with fixed list
-
-var Init_topics = []models.Topic{
-	{ID: 1, Name: "Indian", CreatedBy: 0},
-	{ID: 2, Name: "Italian", CreatedBy: 0},
-	{ID: 3, Name: "Mexican", CreatedBy: 0},
+// Set up the database connection using pgx
+func SetUpDB(url string) (*sql.DB, error) {
+	DB, err := sql.Open("pgx", url)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return DB, err
 }
