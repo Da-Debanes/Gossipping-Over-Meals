@@ -1,11 +1,11 @@
 package main
 
 import (
-	"github.com/joho/godotenv"
 	"log"
 	"os"
 
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/database"
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/routes"
@@ -24,7 +24,7 @@ func main() {
 	}
 	defer db.Close()
 
-	routes.SetupRoutes(router, db)
+	routes.SetupRoutes(router, database.NewStore(db))
 
 	router.Run("localhost:8000")
 }

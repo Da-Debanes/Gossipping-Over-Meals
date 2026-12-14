@@ -1,13 +1,12 @@
 package routes
 
 import (
-	"database/sql"
-
 	"github.com/gin-gonic/gin"
 
+	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/database"
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/handlers"
 )
 
-func SetupRoutes(router *gin.Engine, db *sql.DB) {
-	router.GET("/topics", handlers.GetTopics(db))
+func SetupRoutes(router *gin.Engine, s *database.Store) {
+	router.GET("/topics", handlers.GetTopics(s))
 }
