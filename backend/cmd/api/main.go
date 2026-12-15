@@ -19,6 +19,7 @@ func main() {
 
 	// Set-up gin.Default() router which already has Logger and Recovery middleware
 	router := gin.Default()
+	router.SetTrustedProxies(nil)
 
 	db, err := database.SetUpDB(os.Getenv("DATABASE_URL"))
 	if err != nil {
