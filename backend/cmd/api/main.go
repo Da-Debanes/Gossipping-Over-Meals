@@ -13,8 +13,16 @@ import (
 
 func main() {
 	// Load .env variables to the program for access
+	// If not there will assume it might be in system environment
 	if err := godotenv.Load(); err != nil {
-		log.Println("no .env file:", err)
+		log.Println("no .env file, using system environment")
+	}
+
+	// Actually check for the presence of the DATABASE_URL
+	// Fatal if absent
+	url := os.Getenv("DATABASE_URL")
+	if url == "" {
+		log.Fatal("DATABASE_URL is not set")
 	}
 
 	// Set-up gin.Default() router which already has Logger and Recovery middleware
@@ -23,7 +31,7 @@ func main() {
 
 	db, err := database.SetUpDB(os.Getenv("DATABASE_URL"))
 	if err != nil {
-		log.Println("unable to setup database connection", err)
+		log.Fatalln("unable to setup database connection: ", err)
 	}
 	defer db.Close()
 

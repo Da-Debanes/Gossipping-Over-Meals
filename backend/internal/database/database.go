@@ -1,9 +1,9 @@
 package database
 
 import (
-	"log"
-
 	"database/sql"
+	"fmt"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -11,7 +11,10 @@ import (
 func SetUpDB(url string) (*sql.DB, error) {
 	db, err := sql.Open("pgx", url)
 	if err != nil {
-		log.Fatal(err)
+		return nil, fmt.Errorf("Database set-up failed: %w", err)
+	}
+	if err := db.Ping(); err != nil {
+		return nil, fmt.Errorf("Database ping failed: %w", err)
 	}
 	return db, err
 }
