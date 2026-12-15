@@ -10,4 +10,5 @@ import (
 // List of routes the router will be listening to
 func SetupRoutes(router *gin.Engine, s *database.Store) {
 	router.GET("/topics", handlers.GetTopics(s))
+	router.POST("/topics", handlers.PostNewTopic(s))
 }
