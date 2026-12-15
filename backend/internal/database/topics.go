@@ -16,7 +16,8 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 	query := `SELECT 
 				topic_id, 
 				name, 
-				created_by, 
+				description,
+				created_by,
 				user_name
 			FROM topics
 			INNER JOIN users
@@ -33,7 +34,8 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 		var t models.Topic
 
 		// Try to put the row's contents into a t variable
-		if err := rows.Scan(&t.ID, &t.Name, &t.CreatedBy, &t.CreatorName); err != nil {
+		err := rows.Scan(&t.ID, &t.Name, &t.Description, &t.CreatedBy, &t.CreatorName)
+		if err != nil {
 			return nil, fmt.Errorf("formatting data to model.Topic failed: %w", err)
 		}
 
@@ -53,11 +55,11 @@ var ErrDuplicateTopic = errors.New("topic already exists")
 func (s *Store) AddNewTopic(m models.Topic) (int, error) {
 	// $1, $2 serve as placeholders
 	query := `INSERT INTO topics
-				(name, created_by)
-				VALUES ($1,$2)
+				(name, description, created_by)
+				VALUES ($1,$2,$3)
 				RETURNING topic_id`
 
-	topicRow := s.db.QueryRow(query, m.Name, m.CreatedBy)
+	topicRow := s.db.QueryRow(query, m.Name, m.Description, m.CreatedBy)
 
 	var topicID int
 	if err := topicRow.Scan(&topicID); err != nil {

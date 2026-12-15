@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -28,21 +29,29 @@ func GetTopics(s *database.Store) func(*gin.Context) {
 // Package the new topic_id as part of success message
 func PostNewTopic(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		var t models.TopicName
-		if err := c.ShouldBindJSON(&t); err != nil {
+		var topicNameStruct models.TopicName
+		if err := c.ShouldBindJSON(&topicNameStruct); err != nil {
 			log.Println(err)
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Request does not match format"})
 			return
 		}
 
+		topicName := strings.TrimSpace(topicNameStruct.Name)
+		if topicName == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Topic Name must not be empty"})
+			return
+		}
+
+		topicDescription := strings.TrimSpace(topicNameStruct.Description)
+
 		// TODO: replace with logged-in user's ID once auth exists.
 		// Currently using Admin (me) as base userID
-		m := models.Topic{Name: strings.TrimSpace(t.Name), CreatedBy: 1}
+		model := models.Topic{Name: topicName, Description: topicDescription, CreatedBy: 1}
 
-		topicID, err := s.AddNewTopic(m)
+		topicID, err := s.AddNewTopic(model)
 		if err != nil {
 			// Duplicate topic name error
-			if err == database.ErrDuplicateTopic {
+			if errors.Is(err, database.ErrDuplicateTopic) {
 				c.JSON(http.StatusConflict, gin.H{"error": "Request contains duplicate topic"})
 				return
 			}

@@ -2,11 +2,13 @@ package models
 
 type Topic struct {
 	ID          int    `json:"id"`
-	Name        string `json:"name" binding:"required,max=80"`
-	CreatedBy   int    `json:"created_by" binding:"required"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	CreatedBy   int    `json:"created_by"`
 	CreatorName string `json:"creator_name"`
 }
 
 type TopicName struct {
-	Name string `json:"name" binding:"required,max=80"`
+	Name        string `json:"name" binding:"required,max=80"`
+	Description string `json:"description"`
 }
