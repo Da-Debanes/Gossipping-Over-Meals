@@ -52,6 +52,8 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 	return topics, nil
 }
 
+var ErrTopicNotFound = errors.New("no such topic exists")
+
 func (s *Store) GetTopicByID(id int) (models.Topic, error) {
 	query := `SELECT 
 				topic_id, 
@@ -70,7 +72,7 @@ func (s *Store) GetTopicByID(id int) (models.Topic, error) {
 
 	if err := row.Scan(&t.ID, &t.Name, &t.Description, &t.CreatedBy, &t.CreatorName); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return models.Topic{}, err
+			return models.Topic{}, ErrTopicNotFound
 		}
 		return models.Topic{}, fmt.Errorf("failure to query or scan topic: %w", err)
 	}
