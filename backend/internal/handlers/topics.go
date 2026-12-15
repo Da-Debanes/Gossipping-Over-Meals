@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"database/sql"
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/database"
@@ -25,11 +27,41 @@ func GetTopics(s *database.Store) func(*gin.Context) {
 	}
 }
 
+func GetTopicByID(s *database.Store) func(*gin.Context) {
+	return func(c *gin.Context) {
+		id := c.Param("id")
+		if id == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "no topic_id included"})
+			return
+		}
+
+		intID, err := strconv.Atoi(id)
+		if err != nil {
+			log.Println(err)
+			c.JSON(http.StatusBadRequest, gin.H{"error": "topic_id not a valid integer"})
+			return
+		}
+
+		topic, err := s.GetTopicByID(intID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				c.JSON(http.StatusNotFound, gin.H{"error": "topic not found"})
+				return
+			}
+			log.Println(err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "unable to obtain specified topic"})
+			return
+		}
+
+		c.JSON(http.StatusOK, topic)
+	}
+}
+
 // Prepare a function that accepts a new topic to be added
 // Package the new topic_id as part of success message
 func PostNewTopic(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		var topicNameStruct models.TopicName
+		var topicNameStruct models.CreateTopicRequest
 		if err := c.ShouldBindJSON(&topicNameStruct); err != nil {
 			log.Println(err)
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Request does not match format"})

@@ -8,7 +8,7 @@ type Topic struct {
 	CreatorName string `json:"creator_name"`
 }
 
-type TopicName struct {
+type CreateTopicRequest struct {
 	Name        string `json:"name" binding:"required,max=80"`
-	Description string `json:"description"`
+	Description string `json:"description" binding:"max=1000"`
 }

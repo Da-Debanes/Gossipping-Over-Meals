@@ -1,6 +1,7 @@
 package database
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 
@@ -21,7 +22,8 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 				user_name
 			FROM topics
 			INNER JOIN users
-				ON created_by = user_id`
+				ON created_by = user_id
+			ORDER BY name`
 
 	rows, err := s.db.Query(query)
 	if err != nil {
@@ -48,6 +50,32 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 	}
 
 	return topics, nil
+}
+
+func (s *Store) GetTopicByID(id int) (models.Topic, error) {
+	query := `SELECT 
+				topic_id, 
+				name, 
+				description,
+				created_by,
+				user_name
+			FROM topics
+			INNER JOIN users
+				ON created_by = user_id
+			WHERE topic_id = $1`
+
+	row := s.db.QueryRow(query, id)
+
+	var t models.Topic
+
+	if err := row.Scan(&t.ID, &t.Name, &t.Description, &t.CreatedBy, &t.CreatorName); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return models.Topic{}, err
+		}
+		return models.Topic{}, fmt.Errorf("failure to query or scan topic: %w", err)
+	}
+
+	return t, nil
 }
 
 var ErrDuplicateTopic = errors.New("topic already exists")
