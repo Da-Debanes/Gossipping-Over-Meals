@@ -2,7 +2,6 @@ package database
 
 import (
 	"fmt"
-	//"log"
 
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
 )
@@ -18,10 +17,6 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 	defer rows.Close()
 
 	for rows.Next() {
-		if rows.Err() != nil {
-			return nil, fmt.Errorf("failure to retrieve row: %w", err)
-		}
-
 		var t models.Topic
 
 		if err := rows.Scan(&t.ID, &t.Name, &t.CreatedBy); err != nil {
@@ -30,5 +25,10 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 
 		topics = append(topics, t)
 	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("failure in iterating through rows: %w", err)
+	}
+
 	return topics, err
 }

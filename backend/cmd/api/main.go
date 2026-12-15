@@ -29,7 +29,7 @@ func main() {
 	router := gin.Default()
 	router.SetTrustedProxies(nil)
 
-	db, err := database.SetUpDB(os.Getenv("DATABASE_URL"))
+	db, err := database.SetUpDB(url)
 	if err != nil {
 		log.Fatalln("unable to setup database connection: ", err)
 	}

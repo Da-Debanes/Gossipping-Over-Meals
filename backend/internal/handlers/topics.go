@@ -15,7 +15,8 @@ func GetTopics(s *database.Store) func(*gin.Context) {
 		topics, err := s.GetAllTopics()
 		if err != nil {
 			log.Println(err)
-			c.JSON(http.StatusInternalServerError, nil)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load topics"})
+			return
 		}
 		c.JSON(http.StatusOK, topics)
 	}
