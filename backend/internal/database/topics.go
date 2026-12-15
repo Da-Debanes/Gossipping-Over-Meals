@@ -1,7 +1,11 @@
 package database
 
 import (
+	"errors"
 	"fmt"
+
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
 )
@@ -28,6 +32,7 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 	for rows.Next() {
 		var t models.Topic
 
+		// Try to put the row's contents into a t variable
 		if err := rows.Scan(&t.ID, &t.Name, &t.CreatedBy, &t.CreatorName); err != nil {
 			return nil, fmt.Errorf("formatting data to model.Topic failed: %w", err)
 		}
@@ -35,6 +40,7 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 		topics = append(topics, t)
 	}
 
+	// Error arising from iteration
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("failure in iterating through rows: %w", err)
 	}
@@ -42,18 +48,27 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 	return topics, nil
 }
 
+var ErrDuplicateTopic = errors.New("topic already exists")
+
 func (s *Store) AddNewTopic(m models.Topic) (int, error) {
+	// $1, $2 serve as placeholders
 	query := `INSERT INTO topics
 				(name, created_by)
 				VALUES ($1,$2)
 				RETURNING topic_id`
 
-	topic_id_row := s.db.QueryRow(query, m.Name, m.CreatedBy)
+	topicRow := s.db.QueryRow(query, m.Name, m.CreatedBy)
 
-	var topic_id int
-	if err := topic_id_row.Scan(&topic_id); err != nil {
+	var topicID int
+	if err := topicRow.Scan(&topicID); err != nil {
+		var pgErr *pgconn.PgError
+
+		// Duplicate Case where the failure of the query is not server's fault
+		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation {
+			return 0, ErrDuplicateTopic
+		}
 		return 0, fmt.Errorf("failure in inserting topic: %w", err)
 	}
 
-	return topic_id, nil
+	return topicID, nil
 }
