@@ -3,40 +3,140 @@
 
 **By:** Das Debansha
 
-*As of 14/12/2026*
-### Decision Log
-Includes both decisions implemented and soon to be implemented.
+A restaurant-review forum. Topics are cuisines or restaurant types, posts are individual restaurants filled in through a structured form, and users discuss each restaurant in the comments.
 
-#### Tech stack
-- Gin as the web framework: built-in request binding and validation reduce boilerplate and help enforce input rules consistently. It also follows the assignment's advice to prefer a well-maintained library over writing your own implementation.
-- PostgreSQL as the database: hosting platforms like Render and Heroku wipe their disks on redeploy, which rules out a file-based database like SQLite for deployment. Using Postgres locally too means development matches production.
-- pgx as the Postgres driver: the most actively developed and widely used pure-Go Postgres driver, and it works with Go's standard database/sql interface.
-- database/sql (via sql.Open) rather than pgx's native API: it provides a built-in connection pool that's safe to share across concurrent requests, and keeps database code in the standard Go style.
+---
 
-#### Code organisation
+## Setting up the backend
 
-- Layered structure (routes → handlers → store): each layer has one job. Routes map URLs to handlers, handlers deal with HTTP requests and responses, and the Store deals with SQL. This roughly follows MVC, with models/ and the Store as the Model, handlers as the Controller, and the React frontend as the View.
-- A single Store wrapping the database connection: all SQL lives in one package, so queries are written once and reused, and handlers can't run raw SQL. The connection is a private (lowercase) field, so only the database package can access it.
-- One Store split across files by table: one database means one Store, with its methods organised into files like topics.go and posts.go for readability.
-- Dependency injection instead of global variables: main opens the database once, builds the Store, and passes it down. Every dependency is visible in function signatures, and nothing is hidden global state.
-- internal/ directory: Go convention, ensuring these packages can only be used within this project.
+### Prerequisites
+- [Go](https://go.dev/dl/) 1.27 or later
+- [PostgreSQL](https://www.postgresql.org/download/) (on macOS, [Postgres.app](https://postgresapp.com/) is the simplest option)
 
-#### Configuration
+### 1. Create the database
+Make sure your PostgreSQL server is running, then open `psql` and run:
 
-- Database URL in an environment variable (.env, git-ignored): credentials stay out of the repository, and the same code runs locally and in deployment with only the setting changing. A .env.example documents the required variables.
+```sql
+CREATE DATABASE restaurant_forum;
+```
 
-#### Data model
+### 2. Configure environment variables
+In the `backend/` folder, copy the example file and fill in your own connection details:
 
-- Auto-incrementing integer primary keys: IDs carry no meaning and can't collide, unlike IDs derived from timestamps or coordinates.
-- Foreign keys instead of repeated data: posts reference a topic_id rather than storing the topic name, so renaming a topic updates everywhere at once.
-- Unique usernames and emails: enforced at the database level, so duplicate accounts are impossible even if a frontend check is bypassed.
-- Structured restaurant posts: posts store fields like area, rating, maps link and menu link instead of free text, so restaurants can be compared and, later, filtered.
-- created_at and updated_at timestamps: support showing post times and marking edited content.
-- Passwords stored only as bcrypt hashes (planned): plain-text passwords are never stored or logged, as the assignment requires.
-- Index on comments.post_id (planned): loading a post's comments is the most frequent query, and an index makes it fast as the table grows.
+```bash
+cp .env.example .env
+```
 
-#### Permissions
+`.env` should contain:
 
-- Users create and manage their own topics: topics store created_by, so only the creator can edit or delete them, enforced on the backend.
-- Topics can only be deleted when empty: this prevents one user from wiping out other users' posts. It's enforced by ON DELETE RESTRICT on the foreign key, with the backend returning a clear message.
-- Browsing is open to everyone, while creating, editing and deleting require login: visitors can explore restaurants, but every change is tied to an authenticated user.
+```
+DATABASE_URL=postgres://<your-username>@localhost:5432/restaurant_forum?sslmode=disable
+```
+
+With Postgres.app, `<your-username>` is your macOS username and no password is needed. If you are unsure of your details, run `\conninfo` inside `psql`.
+
+`.env` is git-ignored, so your credentials stay on your machine.
+
+### 3. Create the tables and add sample data
+From the `backend/` folder:
+
+```bash
+psql -d restaurant_forum -f schema.sql
+psql -d restaurant_forum -f seed.sql
+```
+
+- `schema.sql` creates the tables. **It drops existing tables first, so it wipes all data each time it runs.** Only use it for a fresh setup.
+- `seed.sql` adds a default `Admin` user and a few starter topics. It is safe to run more than once.
+
+### 4. Run the server
+From the `backend/` folder (not from `cmd/api`, or the `.env` file will not be found):
+
+```bash
+go run ./cmd/api
+```
+
+The server runs at `http://localhost:8000`.
+
+### 5. Try it out
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/topics` | List all topics, with each creator's username |
+| POST | `/topics` | Create a topic. Body: `{"name": "Japanese"}` |
+
+Example:
+
+```bash
+curl localhost:8000/topics
+
+curl -X POST localhost:8000/topics \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Japanese"}'
+```
+
+---
+
+*As of 15/12/2026*
+## Decision Log
+Includes both decisions implemented and soon to be implemented (marked *planned*).
+
+### Tech stack
+- **Gin as the web framework:** built-in request binding and validation reduce boilerplate and help enforce input rules consistently. It also follows the assignment's advice to prefer a well-maintained library over writing your own implementation.
+- **PostgreSQL as the database:** hosting platforms like Render and Heroku wipe their disks on redeploy, which rules out a file-based database like SQLite for deployment. Using Postgres locally too means development matches production.
+- **pgx as the Postgres driver:** the most actively developed and widely used pure-Go Postgres driver, and it works with Go's standard database/sql interface.
+- **database/sql (via sql.Open) rather than pgx's native API:** it provides a built-in connection pool that's safe to share across concurrent requests, and keeps database code in the standard Go style.
+
+### Code organisation
+- **Layered structure (routes → handlers → store):** each layer has one job. Routes map URLs to handlers, handlers deal with HTTP requests and responses, and the Store deals with SQL. This roughly follows MVC, with models/ and the Store as the Model, handlers as the Controller, and the React frontend as the View. Unlike classic MVC, where the server renders HTML pages, this backend is an API that only returns JSON, and the View is a separate frontend app.
+- **A single Store wrapping the database connection:** all SQL lives in one package, so queries are written once and reused, and handlers can't run raw SQL. The connection is a private (lowercase) field, so only the database package can access it.
+- **One Store split across files by table:** one database means one Store, with its methods organised into files like topics.go and posts.go for readability.
+- **Dependency injection instead of global variables:** main opens the database once, builds the Store, and passes it down. Every dependency is visible in function signatures, and nothing is hidden global state.
+- **internal/ directory:** Go convention, ensuring these packages can only be used within this project.
+- **Separate request structs from models:** models describe the data the API sends out, while request structs describe only what a client may send in. For example, creating a topic only accepts a `name`; the server sets the creator itself, so clients can't impersonate other users by sending a `created_by` field. *(planned)*
+- **New structs only for genuinely different data shapes:** rather than one model per feature, a model gains a field when it's the same data with a little more (e.g. a topic's creator name), and a separate struct is created only when the shape truly differs.
+
+### Configuration
+- **Database URL in an environment variable (.env, git-ignored):** credentials stay out of the repository, and the same code runs locally and in deployment with only the setting changing. A .env.example documents the required variables.
+- **A missing .env file is not fatal, but a missing DATABASE_URL is:** in deployment, the hosting platform sets environment variables directly and there is no .env file. The server only refuses to start if `DATABASE_URL` is actually unset.
+- **Trusted proxies disabled:** Gin trusts all proxies by default, which would let clients fake their IP address. This is set to trust none locally, and will be configured for the hosting platform's proxy on deployment.
+
+### Database setup
+- **schema.sql and seed.sql kept separate:** schema.sql defines structure only, while seed.sql holds sample data, so tables can be set up empty or with starter data.
+- **schema.sql is re-runnable:** it drops tables in reverse dependency order before recreating them, for a clean reset during development.
+
+### Data model
+- **Auto-incrementing integer primary keys:** IDs carry no meaning and can't collide, unlike IDs derived from timestamps or coordinates.
+- **Foreign keys instead of repeated data:** posts reference a topic_id rather than storing the topic name, so renaming a topic updates everywhere at once.
+- **Creator names fetched with a JOIN:** topics store only the creator's user ID, and the username is joined in when reading. This avoids duplicating usernames across tables, and the `creator_name` field is read-only, never accepted from clients.
+- **Case-insensitive unique topic names:** "Korean BBQ" and "korean bbq" count as the same topic, enforced by a unique index on `LOWER(name)`, while the original casing is preserved for display (so acronyms like BBQ stay intact). Names are trimmed of surrounding spaces before saving. *(planned)*
+- **Case-insensitive unique usernames:** prevents confusingly similar accounts like "Admin" and "admin". *(planned)*
+- **varchar(80) for names:** doubles as a length limit at the database level.
+- **Structured restaurant posts:** posts store fields like area, rating, maps link and menu link instead of free text, so restaurants can be compared and, later, filtered.
+- **created_at and updated_at timestamps:** support showing post times and marking edited content. *(planned)*
+- **Passwords stored only as bcrypt hashes:** plain-text passwords are never stored or logged, as the assignment requires. *(planned)*
+- **Index on comments.post_id:** loading a post's comments is the most frequent query, and an index makes it fast as the table grows. *(planned)*
+
+### Error handling
+- **Each error is handled exactly once:** lower layers (the Store, database setup) return errors wrapped with context, such as `query topics: connection refused`, without logging. The top layer (main or a handler) logs the error and decides what to do. This avoids the same failure being logged several times.
+- **Only startup failures stop the server:** `log.Fatal` is used only in main, for problems that make the server unusable (no database URL, database unreachable). Failures in a single request return an error response and the server keeps running.
+- **Database errors are translated into the app's own errors:** the Store detects specific PostgreSQL error codes (e.g. a unique violation) and returns named errors such as `ErrDuplicateTopic`. Handlers check for these with `errors.Is`, so they never need to know about PostgreSQL. *(planned)*
+- **Status codes reflect who caused the error:** 400 for invalid input, 404 for missing resources, 409 for conflicts with existing data (e.g. a duplicate topic name), and 500 for server-side failures.
+- **Generic error messages to clients:** the full error is logged on the server, but clients only receive a short message like `failed to load topics`, so internal details like table names are never exposed.
+- **Empty results are not errors:** a list with no items returns 200 with `[]`, not `null` or an error.
+
+### Validation
+- **The backend never trusts the frontend:** anyone can send requests directly (e.g. with curl), bypassing the frontend entirely. Frontend validation exists for quick user feedback, but every rule is enforced on the backend.
+- **Handler validation first, database constraints as a safety net:** handlers reject bad input (missing or too-long names) with clear 400 messages, while database constraints (NOT NULL, unique indexes, foreign keys) catch anything that slips through.
+
+### API design
+- **POST returns 201 Created with the new resource's ID:** the backend only returns data, and the frontend decides where to navigate afterwards (e.g. to the new topic's page). Server-side redirects are avoided since this is a JSON API rather than a server-rendered site.
+
+### Permissions
+- **Users create and manage their own topics:** topics store created_by, so only the creator can edit or delete them, enforced on the backend.
+- **Topics can only be deleted when empty:** this prevents one user from wiping out other users' posts. It's enforced by ON DELETE RESTRICT on the foreign key, with the backend returning a clear message.
+- **Browsing is open to everyone, while creating, editing and deleting require login:** visitors can explore restaurants, but every change is tied to an authenticated user.
+
+---
+
+## AI Usage
+- **Claude (Anthropic):** used for explaining concepts (web architecture, Go, PostgreSQL), discussing design trade-offs, and reviewing code I wrote. All code in this repository was written by me.
