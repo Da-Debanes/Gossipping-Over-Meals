@@ -12,10 +12,12 @@ import (
 )
 
 func main() {
+	// Load .env variables to the program for access
 	if err := godotenv.Load(); err != nil {
 		log.Println("no .env file:", err)
 	}
 
+	// Set-up gin.Default() router which already has Logger and Recovery middleware
 	router := gin.Default()
 
 	db, err := database.SetUpDB(os.Getenv("DATABASE_URL"))
@@ -24,6 +26,7 @@ func main() {
 	}
 	defer db.Close()
 
+	// Access the routes prepared for this project
 	routes.SetupRoutes(router, database.NewStore(db))
 
 	router.Run("localhost:8000")

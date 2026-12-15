@@ -8,7 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Send a list of all the topics availabble
+// Prepare a function that releases a list of all the topics availabble
+// Package it into a JSON response to be sent back
 func GetTopics(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		topics, err := s.GetAllTopics()

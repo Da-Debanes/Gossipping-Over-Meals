@@ -7,7 +7,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-// Set up the database connection using pgx
+// Set up a pgx database connection
 func SetUpDB(url string) (*sql.DB, error) {
 	db, err := sql.Open("pgx", url)
 	if err != nil {
@@ -16,6 +16,7 @@ func SetUpDB(url string) (*sql.DB, error) {
 	return db, err
 }
 
+// Store struct to access relevant database methods when query results needed
 type Store struct {
 	db *sql.DB
 }
