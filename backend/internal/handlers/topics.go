@@ -166,6 +166,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 }
 
 // DeleteTopicByID handles DELETE /topics/:id by deleting a topic only if it is empty
+// Returns 400 for invalid ID, 404 if not found, 409 if the topic has posts
 func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		id, err := strconv.Atoi(c.Param("id"))
