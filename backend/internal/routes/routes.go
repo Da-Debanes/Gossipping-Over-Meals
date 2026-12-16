@@ -12,5 +12,5 @@ func SetupRoutes(router *gin.Engine, s *database.Store) {
 	router.GET("/topics", handlers.GetTopics(s))
 	router.GET("/topics/:id", handlers.GetTopicByID(s))
 	router.POST("/topics", handlers.PostNewTopic(s))
-	router.PATCH("/topics/:id", handlers.PatchTopicById(s))
+	router.PATCH("/topics/:id", handlers.PatchTopicByID(s))
 }

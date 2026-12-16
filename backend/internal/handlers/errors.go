@@ -25,6 +25,7 @@ type errorResponse struct {
 	Code  ErrorCode `json:"code"`
 }
 
+// respondError sends the appropriate JSON for given error
 func respondError(c *gin.Context, status int, code ErrorCode, msg string) {
 	response := errorResponse{Error: msg, Code: code}
 	c.JSON(status, response)

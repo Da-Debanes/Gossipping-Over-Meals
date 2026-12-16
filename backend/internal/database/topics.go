@@ -52,8 +52,10 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 	return topics, nil
 }
 
+// ErrTopicNotFound returned when there is no topic at a given ID
 var ErrTopicNotFound = errors.New("no such topic exists")
 
+// GetTopicByID returns the respective Topic for a given ID
 func (s *Store) GetTopicByID(id int) (models.Topic, error) {
 	query := `SELECT 
 				topic_id, 
@@ -72,17 +74,22 @@ func (s *Store) GetTopicByID(id int) (models.Topic, error) {
 
 	err := row.Scan(&t.ID, &t.Name, &t.Description, &t.CreatedBy, &t.CreatorName)
 	if err != nil {
+		// Isolate case where no match for ID
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.Topic{}, ErrTopicNotFound
 		}
+
+		// Other server/database errors
 		return models.Topic{}, fmt.Errorf("querying for and scanning topic: %w", err)
 	}
 
 	return t, nil
 }
 
+// ErrDuplicateTopic returned when there is conflict with a pre-existing topic name
 var ErrDuplicateTopic = errors.New("topic already exists")
 
+// AddNewTopic returns the ID of the new topic formed from the values of m
 func (s *Store) AddNewTopic(m models.Topic) (int, error) {
 	query := `INSERT INTO topics
 				(name, description, created_by)
@@ -105,7 +112,8 @@ func (s *Store) AddNewTopic(m models.Topic) (int, error) {
 	return topicID, nil
 }
 
-func (s *Store) UpdateTopicById(id int, desc string) error {
+// UpdateTopicDescription replaces the description of the topic at id
+func (s *Store) UpdateTopicDescription(id int, desc string) error {
 	query := `UPDATE topics
 				SET description = $1
 				WHERE topic_id = $2`

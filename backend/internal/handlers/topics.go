@@ -106,10 +106,10 @@ func PostNewTopic(s *database.Store) func(*gin.Context) {
 	}
 }
 
-// PatchTopicById handles PATCH /topics/:id by replacing the description of topic at id
-func PatchTopicById(s *database.Store) func(*gin.Context) {
+// PatchTopicByID handles PATCH /topics/:id by replacing the description of topic at id
+// Returns 400 for malformed JSON or invalid fields, 404 for topic not found
+func PatchTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		// Convert the given id to an integer first
 		id, err := strconv.Atoi(c.Param("id"))
 		if err != nil {
 			// Ex: /topics/abc
@@ -147,13 +147,14 @@ func PatchTopicById(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		if err := s.UpdateTopicById(id, request.Description); err != nil {
+		if err := s.UpdateTopicDescription(id, request.Description); err != nil {
 			// Topic not found case
 			if errors.Is(err, database.ErrTopicNotFound) {
 				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
 				return
 			}
 
+			// All other server errors
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update Topic Description")
 			return

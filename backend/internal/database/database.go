@@ -26,6 +26,7 @@ type Store struct {
 	db *sql.DB
 }
 
+// NewStore returns Store object to prevent unnecessary imports of database/sql
 func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
 }
