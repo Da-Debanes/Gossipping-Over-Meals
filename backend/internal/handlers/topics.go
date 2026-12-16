@@ -132,7 +132,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// Attempt to get the topic
+		// See if the topic even exists
 		topic, err := s.GetTopicByID(id)
 		if err != nil {
 			// Topic not found case
@@ -162,5 +162,52 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 
 		topic.Description = request.Description
 		c.JSON(http.StatusOK, topic)
+	}
+}
+
+// DeleteTopicByID handles DELETE /topic/:id by deleting a topic only if it is empty
+func DeleteTopicByID(s *database.Store) func(*gin.Context) {
+	return func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			// Ex: /topics/abc
+			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
+			return
+		}
+
+		// See if the topic even exists
+		if _, err := s.GetTopicByID(id); err != nil {
+			// Topic not found case
+			if errors.Is(err, database.ErrTopicNotFound) {
+				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
+				return
+			}
+
+			// All other server errors
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified topic")
+			return
+		}
+
+		if err := s.DeleteEmptyTopic(id); err != nil {
+			// Topic not empty case
+			if errors.Is(err, database.ErrTopicNotEmpty) {
+				respondError(c, http.StatusConflict, CodeTopicNotEmpty, "Topic not empty")
+				return
+			}
+
+			// Topic not found case
+			if errors.Is(err, database.ErrTopicNotFound) {
+				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
+				return
+			}
+
+			// All other server errors
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update Topic Description")
+			return
+		}
+
+		c.JSON(http.StatusNoContent, nil)
 	}
 }

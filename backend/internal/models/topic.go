@@ -1,6 +1,7 @@
 package models
 
 import (
+	"errors"
 	"fmt"
 	"unicode/utf8"
 )
@@ -20,7 +21,7 @@ type CreateTopicRequest struct {
 	Description string `json:"description"`
 }
 
-// PatchTopoicRequest accepts the new description when a topic is to be updated
+// PatchTopicRequest accepts the new description when a topic is to be updated
 type PatchTopicRequest struct {
 	Description string `json:"description"`
 }
@@ -33,7 +34,7 @@ const MaxTopicDescriptionLength int = 1000
 // Validate returns error which specifies which validation check failed for each request type
 func (r *CreateTopicRequest) Validate() error {
 	if r.Name == "" {
-		return fmt.Errorf("Topic Name is required")
+		return errors.New("Topic name is required")
 	}
 
 	if utf8.RuneCountInString(r.Name) > MaxTopicNameLength {

@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS posts;
 DROP TABLE IF EXISTS topics;
 DROP TABLE IF EXISTS users;
 
@@ -11,8 +12,16 @@ CREATE UNIQUE INDEX user_name_lower_unique on users (LOWER(user_name));
 CREATE TABLE topics (
     topic_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name varchar(80) NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
+    description varchar(1000) NOT NULL DEFAULT '',
     created_by BIGINT NOT NULL REFERENCES users(user_id)
 );
 
 CREATE UNIQUE INDEX topics_name_lower_unique ON topics (LOWER(name));
+
+CREATE TABLE posts (
+    post_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    topic_id BIGINT NOT NULL REFERENCES topics(topic_id) ON DELETE RESTRICT,
+    created_by BIGINT NOT NULL REFERENCES users(user_id),
+    restaurant_name varchar(100) NOT NULL,
+    review varchar(10_000) NOT NULL DEFAULT ''
+)

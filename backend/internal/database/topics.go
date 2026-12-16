@@ -120,12 +120,42 @@ func (s *Store) UpdateTopicDescription(id int, desc string) error {
 
 	res, err := s.db.Exec(query, desc, id)
 	if err != nil {
-		return fmt.Errorf("Update database with new description: %w", err)
+		return fmt.Errorf("update topic description: %w", err)
 	}
 
 	rowsAffected, err := res.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("Update rows of database: %w", err)
+		return fmt.Errorf("update rows of database: %w", err)
+	}
+	if rowsAffected == 0 {
+		return ErrTopicNotFound
+	}
+
+	return nil
+}
+
+// ErrTopicNotEmpty returned when client tries to delete a topic with posts already in them
+var ErrTopicNotEmpty = errors.New("topic not empty")
+
+// DeleteEmptyTopic deletes a topic only if it is empty, otherwise return error
+func (s *Store) DeleteEmptyTopic(id int) error {
+	query := `DELETE FROM topics WHERE topic_id = $1`
+
+	res, err := s.db.Exec(query, id)
+	if err != nil {
+		var pgErr *pgconn.PgError
+
+		// Non-empty topic resulting in foreign key violation error
+		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.RestrictViolation {
+			return ErrTopicNotEmpty
+		}
+
+		return fmt.Errorf("delete topic: %w", err)
+	}
+
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("update rows of database: %w", err)
 	}
 	if rowsAffected == 0 {
 		return ErrTopicNotFound

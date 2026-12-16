@@ -20,6 +20,7 @@ const (
 	CodeInternalError      ErrorCode = "INTERNAL_ERROR"       // 500 - anything server-side
 )
 
+// errorResponse packages the details of the error
 type errorResponse struct {
 	Error string    `json:"error"`
 	Code  ErrorCode `json:"code"`
