@@ -125,7 +125,7 @@ func (s *Store) UpdateTopicDescription(id int, desc string) error {
 
 	rowsAffected, err := res.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("update rows of database: %w", err)
+		return fmt.Errorf("get rows affected: %w", err)
 	}
 	if rowsAffected == 0 {
 		return ErrTopicNotFound
@@ -155,7 +155,7 @@ func (s *Store) DeleteEmptyTopic(id int) error {
 
 	rowsAffected, err := res.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("update rows of database: %w", err)
+		return fmt.Errorf("get rows affected: %w", err)
 	}
 	if rowsAffected == 0 {
 		return ErrTopicNotFound

@@ -31,7 +31,7 @@ type PatchTopicRequest struct {
 const MaxTopicNameLength int = 80
 const MaxTopicDescriptionLength int = 1000
 
-// Validate returns error which specifies which validation check failed for each request type
+// Validate returns error which specifies which validation check failed for CreateTopicRequest
 func (r *CreateTopicRequest) Validate() error {
 	if r.Name == "" {
 		return errors.New("Topic name is required")
@@ -48,6 +48,7 @@ func (r *CreateTopicRequest) Validate() error {
 	return nil
 }
 
+// Validate returns error which specifies whether the description length validation check failed for PatchTopicRequest
 func (r *PatchTopicRequest) Validate() error {
 	if utf8.RuneCountInString(r.Description) > MaxTopicDescriptionLength {
 		return fmt.Errorf("Description must be at most %d characters", MaxTopicDescriptionLength)

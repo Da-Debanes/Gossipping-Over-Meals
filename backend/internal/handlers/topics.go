@@ -156,7 +156,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 
 			// All other server errors
 			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update Topic Description")
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update topic description")
 			return
 		}
 
@@ -165,7 +165,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 	}
 }
 
-// DeleteTopicByID handles DELETE /topic/:id by deleting a topic only if it is empty
+// DeleteTopicByID handles DELETE /topics/:id by deleting a topic only if it is empty
 func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		id, err := strconv.Atoi(c.Param("id"))
@@ -185,7 +185,7 @@ func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 
 			// All other server errors
 			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified topic")
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete topic")
 			return
 		}
 
@@ -204,10 +204,10 @@ func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 
 			// All other server errors
 			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update Topic Description")
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete topic")
 			return
 		}
 
-		c.JSON(http.StatusNoContent, nil)
+		c.Status(http.StatusNoContent)
 	}
 }

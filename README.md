@@ -46,7 +46,7 @@ psql -d restaurant_forum -f seed.sql
 ```
 
 - `schema.sql` creates the tables. **It drops existing tables first, so it wipes all data each time it runs.** Only use it for a fresh setup.
-- `seed.sql` adds a default `Admin` user and a few starter topics. It is safe to run more than once.
+- `seed.sql` adds a default `Admin` user, a few starter topics with descriptions, and a sample post (so deleting a non-empty topic can be tested). Run it once after `schema.sql`; running it again adds a duplicate sample post.
 
 ### 4. Run the server
 From the `backend/` folder (not from `cmd/api`, or the `.env` file will not be found):
@@ -65,6 +65,7 @@ The server runs at `http://localhost:8000`.
 | GET | `/topics/:id` | Get one topic by its ID |
 | POST | `/topics` | Create a topic and return it. Body: `{"name": "Japanese", "description": "Sushi, ramen and izakayas"}` (description optional) |
 | PATCH | `/topics/:id` | Update a topic's description and return the updated topic. Body: `{"description": "New description"}` |
+| DELETE | `/topics/:id` | Delete a topic if it has no posts. Returns 204 No Content on success, 409 if the topic still has posts |
 
 Example:
 
@@ -80,6 +81,8 @@ curl -X POST localhost:8000/topics \
 curl -X PATCH localhost:8000/topics/1 \
   -H "Content-Type: application/json" \
   -d '{"description": "Pasta, pizza and regional dishes"}'
+
+curl -X DELETE localhost:8000/topics/2
 ```
 
 ### Error responses
@@ -101,7 +104,7 @@ Every error response has the same shape, with a human-readable message and a fix
 | `POST_NOT_FOUND` | 404 | No post with that ID *(planned)* |
 | `COMMENT_NOT_FOUND` | 404 | No comment with that ID *(planned)* |
 | `TOPIC_ALREADY_EXISTS` | 409 | A topic with that name already exists (case-insensitive) |
-| `TOPIC_NOT_EMPTY` | 409 | Topic still has posts, so it can't be deleted *(planned)* |
+| `TOPIC_NOT_EMPTY` | 409 | Topic still has posts, so it can't be deleted |
 | `USERNAME_TAKEN` | 409 | Username already registered *(planned)* |
 | `INTERNAL_ERROR` | 500 | Something went wrong on the server |
 
@@ -172,15 +175,16 @@ Includes both decisions implemented and soon to be implemented (marked *planned*
 - **No server-side redirects:** the backend only returns data, and the frontend decides where to navigate afterwards (e.g. to the new topic's page, using the ID in the response). Redirects are avoided since this is a JSON API rather than a server-rendered site.
 - **PATCH rather than PUT for editing topics:** only the description changes while the name and creator stay untouched, which is a partial update of the topic. PUT would mean replacing the whole topic.
 - **PATCH on a missing ID returns 404 rather than creating a topic:** clients can't choose IDs (PostgreSQL generates them), a description alone isn't a complete topic, and silently creating something at a mistyped ID would hide mistakes.
-- **Fetch first, then update:** PATCH first loads the topic (404 if missing), then updates it. This order leaves a clear slot for the ownership check (403) once authentication exists. The Store also checks that the UPDATE affected a row, as a safety net if the topic was deleted in between.
+- **DELETE returns 204 No Content:** once a topic is deleted there is nothing left to return, so the response has no body.
+- **Fetch first, then update or delete:** PATCH and DELETE first load the topic (404 if missing), then make the change. This order leaves a clear slot for the ownership check (403) once authentication exists. The Store also checks that the UPDATE or DELETE affected a row, as a safety net if the topic was deleted in between.
 
 ### Permissions
 - **Users create and manage their own topics:** topics store created_by, so only the creator can edit a topic's description or delete it, enforced on the backend.
-- **Topics can only be deleted when empty:** this prevents one user from wiping out other users' posts. It's enforced by ON DELETE RESTRICT on the foreign key, with the backend returning a clear message.
+- **Topics can only be deleted when empty:** this prevents one user from wiping out other users' posts. It's enforced by the database itself, via `ON DELETE RESTRICT` on the posts table's foreign key to topics, rather than by counting posts in Go first. This keeps the delete to a single plain query, and the rule holds even if another code path forgets to check. PostgreSQL rejects the delete with a restrict violation (`23001`), which the Store translates into `ErrTopicNotEmpty` and the handler returns as `409 TOPIC_NOT_EMPTY`. Because a blocked delete is an error rather than "0 rows deleted", "not empty" and "not found" can never be confused.
 - **Browsing is open to everyone, while creating, editing and deleting require login:** visitors can explore restaurants, but every change is tied to an authenticated user.
 
 ---
 
 ## AI Usage
 - **Claude (Anthropic):** used for explaining concepts (web architecture, Go, PostgreSQL), discussing design trade-offs, and reviewing code I wrote. All code in this repository was written by me.
-- This README was drafted with Claude's help, based on design decisions I made during development.
+- This README was drafted with Claude's help, based on design decisions I made during development
