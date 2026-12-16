@@ -104,3 +104,24 @@ func (s *Store) AddNewTopic(m models.Topic) (int, error) {
 
 	return topicID, nil
 }
+
+func (s *Store) UpdateTopicById(id int, desc string) error {
+	query := `UPDATE topics
+				SET description = $1
+				WHERE topic_id = $2`
+
+	res, err := s.db.Exec(query, desc, id)
+	if err != nil {
+		return fmt.Errorf("Update database with new description: %w", err)
+	}
+
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("Update rows of database: %w", err)
+	}
+	if rowsAffected == 0 {
+		return ErrTopicNotFound
+	}
+
+	return nil
+}

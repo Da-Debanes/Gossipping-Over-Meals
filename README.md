@@ -63,7 +63,8 @@ The server runs at `http://localhost:8000`.
 |---|---|---|
 | GET | `/topics` | List all topics, with each creator's username |
 | GET | `/topics/:id` | Get one topic by its ID |
-| POST | `/topics` | Create a topic. Body: `{"name": "Japanese", "description": "Sushi, ramen and izakayas"}` (description optional) |
+| POST | `/topics` | Create a topic and return it. Body: `{"name": "Japanese", "description": "Sushi, ramen and izakayas"}` (description optional) |
+| PATCH | `/topics/:id` | Update a topic's description and return the updated topic. Body: `{"description": "New description"}` |
 
 Example:
 
@@ -75,11 +76,38 @@ curl localhost:8000/topics/1
 curl -X POST localhost:8000/topics \
   -H "Content-Type: application/json" \
   -d '{"name": "Japanese", "description": "Sushi, ramen and izakayas"}'
+
+curl -X PATCH localhost:8000/topics/1 \
+  -H "Content-Type: application/json" \
+  -d '{"description": "Pasta, pizza and regional dishes"}'
 ```
+
+### Error responses
+Every error response has the same shape, with a human-readable message and a fixed code:
+
+```json
+{"error": "Topic not found", "code": "TOPIC_NOT_FOUND"}
+```
+
+| Code | Status | Meaning |
+|---|---|---|
+| `INVALID_REQUEST` | 400 | Malformed JSON, or the wrong shape |
+| `VALIDATION_FAILED` | 400 | A field breaks a rule (e.g. empty or too-long name) |
+| `INVALID_ID` | 400 | Non-numeric ID in the URL, e.g. `/topics/abc` |
+| `UNAUTHORIZED` | 401 | Not logged in *(planned)* |
+| `INVALID_CREDENTIALS` | 401 | Wrong username or password *(planned)* |
+| `FORBIDDEN` | 403 | Not the owner of the topic, post or comment *(planned)* |
+| `TOPIC_NOT_FOUND` | 404 | No topic with that ID |
+| `POST_NOT_FOUND` | 404 | No post with that ID *(planned)* |
+| `COMMENT_NOT_FOUND` | 404 | No comment with that ID *(planned)* |
+| `TOPIC_ALREADY_EXISTS` | 409 | A topic with that name already exists (case-insensitive) |
+| `TOPIC_NOT_EMPTY` | 409 | Topic still has posts, so it can't be deleted *(planned)* |
+| `USERNAME_TAKEN` | 409 | Username already registered *(planned)* |
+| `INTERNAL_ERROR` | 500 | Something went wrong on the server |
 
 ---
 
-*As of 16/12/2026*
+*As of 16/12/2026 (updated after PATCH)*
 ## Decision Log
 Includes both decisions implemented and soon to be implemented (marked *planned*).
 
@@ -127,16 +155,24 @@ Includes both decisions implemented and soon to be implemented (marked *planned*
 - **Each error is handled exactly once:** lower layers (the Store, database setup) return errors wrapped with context, such as `query topics: connection refused`, without logging. The top layer (main or a handler) logs the error and decides what to do. This avoids the same failure being logged several times.
 - **Only startup failures stop the server:** `log.Fatal` is used only in main, for problems that make the server unusable (no database URL, database unreachable). Failures in a single request return an error response and the server keeps running.
 - **Database errors are translated into the app's own errors:** the Store detects specific PostgreSQL error codes (e.g. a unique violation) and returns named errors such as `ErrDuplicateTopic`. Handlers check for these with `errors.Is`, so they never need to know about PostgreSQL. The Store uses `errors.As` to inspect PostgreSQL error codes; handlers only ever see the app's own errors.
+- **Consistent error responses with fixed codes:** every error is sent through one helper as `{"error": message, "code": CODE}`. Messages are written in sentence case from the user's point of view and may change freely; codes are a fixed contract the frontend relies on, so they are never renamed once used. All codes are defined as constants in one file (`handlers/errors.go`), with a typed `ErrorCode` so random strings can't be passed by mistake.
+- **Internal errors follow Go conventions:** lowercase, no trailing punctuation, and wrapped as `action: cause` (e.g. `get topic by id: connection refused`), so logs read as a trail of where a failure happened.
 - **Status codes reflect who caused the error:** 400 for invalid input (including non-numeric IDs in the URL), 404 for missing resources, 409 for conflicts with existing data (e.g. a duplicate topic name), and 500 for server-side failures.
 - **Generic error messages to clients:** the full error is logged on the server, but clients only receive a short message like `failed to load topics`, so internal details like table names are never exposed.
 - **Empty results are not errors:** a list with no items returns 200 with `[]`, not `null` or an error.
 
 ### Validation
 - **The backend never trusts the frontend:** anyone can send requests directly (e.g. with curl), bypassing the frontend entirely. Frontend validation exists for quick user feedback, but every rule is enforced on the backend.
+- **Validation order: bind → trim → validate → database:** binding only catches malformed JSON (`INVALID_REQUEST`). Fields are then trimmed, and each request struct's `Validate()` method checks the trimmed values, returning a user-friendly error (`VALIDATION_FAILED`). Cheap checks run first, and the database is only touched once input is known to be valid.
+- **Length limits as named constants, not magic numbers:** limits like the maximum topic name and description lengths are named constants used by `Validate()`, rather than numbers inside struct tags (Go can't use constants in tags). Lengths are counted in characters with `utf8.RuneCountInString`, matching PostgreSQL's `varchar`, rather than in bytes. The name limit also exists in `schema.sql` as `varchar(80)`, so both places carry a comment to keep them in sync.
 - **Handler validation first, database constraints as a safety net:** handlers reject bad input (missing or too-long names) with clear 400 messages, while database constraints (NOT NULL, unique indexes, foreign keys) catch anything that slips through.
 
 ### API design
-- **POST returns 201 Created with the new resource's ID:** the backend only returns data, and the frontend decides where to navigate afterwards (e.g. to the new topic's page). Server-side redirects are avoided since this is a JSON API rather than a server-rendered site.
+- **Create and update return the full resource:** POST returns 201 Created and PATCH returns 200 OK, both with the complete topic as saved. The frontend can update the screen immediately without a second request, and always displays what the server actually stored (e.g. trimmed text and the joined creator name), not its own copy. GET, POST and PATCH all return the same Topic shape.
+- **No server-side redirects:** the backend only returns data, and the frontend decides where to navigate afterwards (e.g. to the new topic's page, using the ID in the response). Redirects are avoided since this is a JSON API rather than a server-rendered site.
+- **PATCH rather than PUT for editing topics:** only the description changes while the name and creator stay untouched, which is a partial update of the topic. PUT would mean replacing the whole topic.
+- **PATCH on a missing ID returns 404 rather than creating a topic:** clients can't choose IDs (PostgreSQL generates them), a description alone isn't a complete topic, and silently creating something at a mistyped ID would hide mistakes.
+- **Fetch first, then update:** PATCH first loads the topic (404 if missing), then updates it. This order leaves a clear slot for the ownership check (403) once authentication exists. The Store also checks that the UPDATE affected a row, as a safety net if the topic was deleted in between.
 
 ### Permissions
 - **Users create and manage their own topics:** topics store created_by, so only the creator can edit a topic's description or delete it, enforced on the backend.

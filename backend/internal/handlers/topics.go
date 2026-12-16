@@ -13,7 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// GetTopics handles GET/topics
+// GetTopics handles GET /topics by returning a list of all topics sorted alphabetically
 func GetTopics(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		topics, err := s.GetAllTopics()
@@ -26,7 +26,7 @@ func GetTopics(s *database.Store) func(*gin.Context) {
 	}
 }
 
-// GetTopicsByID handles GET/topics/:id
+// GetTopicByID handles GET /topics/:id
 // Returns 400 for non-integer id, 404 for topic not found
 func GetTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
@@ -57,31 +57,30 @@ func GetTopicByID(s *database.Store) func(*gin.Context) {
 	}
 }
 
-// PostNewTopic handles /topic by saving a new topic in DB
-// Returns 400 for poor syntax of JSON, 409 if there exists topic with same (case-insensitive) name
+// PostNewTopic handles POST /topics by saving a new topic in DB
+// Returns 400 for malformed JSON or invalid fields, 409 for duplicate (case-insensitive) topic name
 func PostNewTopic(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		var topicNameStruct models.CreateTopicRequest
+		var request models.CreateTopicRequest
 
 		// Error arising from not being able to fit the JSON into the Struct
-		if err := c.ShouldBindJSON(&topicNameStruct); err != nil {
-			log.Println(err)
+		if err := c.ShouldBindJSON(&request); err != nil {
 			respondError(c, http.StatusBadRequest, CodeInvalidRequest, "Request does not match format")
 			return
 		}
 
-		// Catching the missing name before query to avoid backward error propagation
-		topicName := strings.TrimSpace(topicNameStruct.Name)
-		if topicName == "" {
-			respondError(c, http.StatusBadRequest, CodeValidationFailed, "Topic Name must not be empty")
+		request.Name = strings.TrimSpace(request.Name)
+		request.Description = strings.TrimSpace(request.Description)
+
+		// Catching the missing name, name and description length issues before query to avoid backward error propagation
+		if err := request.Validate(); err != nil {
+			respondError(c, http.StatusBadRequest, CodeValidationFailed, err.Error())
 			return
 		}
 
-		topicDescription := strings.TrimSpace(topicNameStruct.Description)
-
 		// TODO: replace with logged-in user's ID once auth exists.
 		// Currently using Admin (me) as base userID
-		model := models.Topic{Name: topicName, Description: topicDescription, CreatedBy: 1}
+		model := models.Topic{Name: request.Name, Description: request.Description, CreatedBy: 1}
 
 		topicID, err := s.AddNewTopic(model)
 		if err != nil {
@@ -93,9 +92,74 @@ func PostNewTopic(s *database.Store) func(*gin.Context) {
 
 			// Other server-side errors
 			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unablae to add topic")
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to add topic")
 			return
 		}
-		c.JSON(http.StatusCreated, gin.H{"id": topicID})
+
+		topic, err := s.GetTopicByID(topicID)
+		if err != nil {
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified topic")
+			return
+		}
+		c.JSON(http.StatusCreated, topic)
+	}
+}
+
+// PatchTopicById handles PATCH /topics/:id by replacing the description of topic at id
+func PatchTopicById(s *database.Store) func(*gin.Context) {
+	return func(c *gin.Context) {
+		// Convert the given id to an integer first
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			// Ex: /topics/abc
+			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
+			return
+		}
+
+		var request models.PatchTopicRequest
+
+		// Error arising from not being able to fit the JSON into the Struct
+		if err := c.ShouldBindJSON(&request); err != nil {
+			respondError(c, http.StatusBadRequest, CodeInvalidRequest, "Request does not match format")
+			return
+		}
+
+		request.Description = strings.TrimSpace(request.Description)
+		// Catching description length issues before query to avoid backward error propagation
+		if err := request.Validate(); err != nil {
+			respondError(c, http.StatusBadRequest, CodeValidationFailed, err.Error())
+			return
+		}
+
+		// Attempt to get the topic
+		topic, err := s.GetTopicByID(id)
+		if err != nil {
+			// Topic not found case
+			if errors.Is(err, database.ErrTopicNotFound) {
+				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
+				return
+			}
+
+			// All other server errors
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified topic")
+			return
+		}
+
+		if err := s.UpdateTopicById(id, request.Description); err != nil {
+			// Topic not found case
+			if errors.Is(err, database.ErrTopicNotFound) {
+				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
+				return
+			}
+
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update Topic Description")
+			return
+		}
+
+		topic.Description = request.Description
+		c.JSON(http.StatusOK, topic)
 	}
 }

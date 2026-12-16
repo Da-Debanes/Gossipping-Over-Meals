@@ -8,7 +8,7 @@ const (
 	CodeInvalidRequest     ErrorCode = "INVALID_REQUEST"      // 400 - malformed JSON, or wrong shape
 	CodeValidationFailed   ErrorCode = "VALIDATION_FAILED"    // 400 - a field breaks a rule
 	CodeInvalidID          ErrorCode = "INVALID_ID"           // 400 - /topics/abc
-	CodeUnauathorized      ErrorCode = "UNAUTHORIZED"         // 401 - not logged in
+	CodeUnauthorized       ErrorCode = "UNAUTHORIZED"         // 401 - not logged in
 	CodeInvalidCredentials ErrorCode = "INVALID_CREDENTIALS"  // 401 - wrong username or password
 	CodeForbidden          ErrorCode = "FORBIDDEN"            // 403 - not your topic, post or comment
 	CodeTopicNotFound      ErrorCode = "TOPIC_NOT_FOUND"      // 404
