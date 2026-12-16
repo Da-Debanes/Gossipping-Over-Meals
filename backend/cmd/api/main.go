@@ -22,7 +22,7 @@ func main() {
 	// Fatal if absent
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		log.Fatal("DATABASE_URL is not set")
+		log.Fatal("database url cannot be accessed")
 	}
 
 	// Set-up gin.Default() router which already has Logger and Recovery middleware
@@ -31,7 +31,7 @@ func main() {
 
 	db, err := database.SetUpDB(url)
 	if err != nil {
-		log.Fatalln("unable to setup database connection: ", err)
+		log.Fatalln("setup database connection: ", err)
 	}
 	defer db.Close()
 
