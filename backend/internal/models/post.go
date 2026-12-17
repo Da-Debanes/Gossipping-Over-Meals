@@ -34,7 +34,7 @@ type Post struct {
 	Name        string     `json:"name"`
 	CreatedBy   int        `json:"created_by"`
 	CreatorName string     `json:"creator_name"`
-	CreatedAt   *time.Time `json:"created_at"`
+	CreatedAt   time.Time  `json:"created_at"`
 	Rating      int        `json:"rating"`
 	Review      string     `json:"review"`
 	Area        string     `json:"area"`
