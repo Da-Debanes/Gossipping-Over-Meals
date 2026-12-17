@@ -1,5 +1,5 @@
 # Architecture Decision Record
-*As of 16/12/2026*
+*As of 18/12/2026*
 Includes both decisions implemented and soon to be implemented (marked *planned*).
 
 ### Tech stack
@@ -15,7 +15,7 @@ Includes both decisions implemented and soon to be implemented (marked *planned*
 - **Dependency injection instead of global variables:** main opens the database once, builds the Store, and passes it down. Every dependency is visible in function signatures, and nothing is hidden global state.
 - **internal/ directory:** Go convention, ensuring these packages can only be used within this project.
 - **Separate request structs from models:** models describe the data the API sends out, while request structs describe only what a client may send in. For example, creating a topic only accepts a `name` and `description`; the server sets the creator itself, so clients can't impersonate other users by sending a `created_by` field. Validation rules (like required fields and length limits) live only on request structs, since they describe what users may send, not how data is stored.
-- **New structs only for genuinely different data shapes:** rather than one model per feature, a model gains a field when it's the same data with a little more (e.g. a topic's creator name), and a separate struct is created only when the shape truly differs.
+- **New structs only for genuinely different data shapes:** rather than one model per feature, a model gains a field when it's the same data with a little more (e.g. a topic's creator name), and a separate struct is created only when the shape truly differs. For example, `PostSimple` (used in a topic's list of posts) leaves out the review and links, while `Post` holds everything for a single post's page.
 
 ### Configuration
 - **Database URL in an environment variable (.env, git-ignored):** credentials stay out of the repository, and the same code runs locally and in deployment with only the setting changing. A .env.example documents the required variables.
@@ -35,17 +35,19 @@ Includes both decisions implemented and soon to be implemented (marked *planned*
 - **varchar(80) for names:** doubles as a length limit at the database level.
 - **Topic names are permanent; descriptions are editable:** the forum's theme is that identities are fixed while content can change, just as a restaurant's location stays put while reviews come and go. Like Reddit's subreddits, a topic's name can never be changed after creation, so topic URLs never break. Instead, each topic has an editable description, which covers the "update" part of CRUD for topics. A typo in a name can be fixed by deleting and recreating the topic while it is still empty.
 - **Descriptions default to an empty string, not NULL:** `NOT NULL DEFAULT ''` means "no description" is simply empty text. This avoids NULL handling in Go (where a plain string can't be null), and the frontend just hides empty descriptions.
-- **Description length capped:** an upper limit of 1000 characters on topic descriptions stops oversized requests, since the `TEXT` column itself has no limit. Long-form writing belongs in posts, which get a larger limit.
+- **Description length capped:** an upper limit of 1000 characters on topic descriptions stops oversized requests. Long-form writing belongs in posts, where reviews can be up to 10,000 characters.
 - **Readable topic URLs via slugs:** since names never change, each topic will get a permanent URL-safe slug generated from its name (e.g. "Korean BBQ" becomes `korean-bbq`) for frontend URLs like `/topics/korean-bbq`. Integer IDs remain the primary key internally. *(planned)*
 - **Structured restaurant posts:** posts store fields like area, rating, maps link and menu link instead of free text, so restaurants can be compared and, later, filtered.
-- **created_at and updated_at timestamps:** support showing post times and marking edited content. *(planned)*
+- **Only restaurant name and rating are required in a post:** together they are the minimum that makes a post useful. Area, review, maps link and menu link are optional, and default to an empty string for the same reason as topic descriptions.
+- **Ratings are whole numbers from 1 to 5:** checked in `Validate()` for a clear error message, and by a `CHECK` constraint in the database as a safety net.
+- **created_at and updated_at timestamps:** support showing post times and marking edited content. PostgreSQL sets `created_at` itself, and clients can't send it, so post dates can't be faked. `updated_at` stays NULL until a post is first edited, so NULL means "never edited". *(setting updated_at on edit: planned)*
 - **Passwords stored only as bcrypt hashes:** plain-text passwords are never stored or logged, as the assignment requires. *(planned)*
 - **Index on comments.post_id:** loading a post's comments is the most frequent query, and an index makes it fast as the table grows. *(planned)*
 
 ### Error handling
 - **Each error is handled exactly once:** lower layers (the Store, database setup) return errors wrapped with context, such as `query topics: connection refused`, without logging. The top layer (main or a handler) logs the error and decides what to do. This avoids the same failure being logged several times.
 - **Only startup failures stop the server:** `log.Fatal` is used only in main, for problems that make the server unusable (no database URL, database unreachable). Failures in a single request return an error response and the server keeps running.
-- **Database errors are translated into the app's own errors:** the Store detects specific PostgreSQL error codes (e.g. a unique violation) and returns named errors such as `ErrDuplicateTopic`. Handlers check for these with `errors.Is`, so they never need to know about PostgreSQL. The Store uses `errors.As` to inspect PostgreSQL error codes; handlers only ever see the app's own errors.
+- **Database errors are translated into the app's own errors:** the Store detects specific PostgreSQL error codes (e.g. a unique violation) and returns named errors such as `ErrDuplicateTopic`. Handlers check for these with `errors.Is`, so they never need to know about PostgreSQL. For example, creating a post under a topic that doesn't exist causes a foreign key violation (`23503`), which becomes `ErrTopicNotFound` and is returned as `404 TOPIC_NOT_FOUND`. The Store uses `errors.As` to inspect PostgreSQL error codes; handlers only ever see the app's own errors.
 - **Consistent error responses with fixed codes:** every error is sent through one helper as `{"error": message, "code": CODE}`. Messages are written in sentence case from the user's point of view and may change freely; codes are a fixed contract the frontend relies on, so they are never renamed once used. All codes are defined as constants in one file (`handlers/errors.go`), with a typed `ErrorCode` so random strings can't be passed by mistake.
 - **Internal errors follow Go conventions:** lowercase, no trailing punctuation, and wrapped as `action: cause` (e.g. `get topic by id: connection refused`), so logs read as a trail of where a failure happened.
 - **Status codes reflect who caused the error:** 400 for invalid input (including non-numeric IDs in the URL), 404 for missing resources, 409 for conflicts with existing data (e.g. a duplicate topic name), and 500 for server-side failures.
@@ -54,13 +56,15 @@ Includes both decisions implemented and soon to be implemented (marked *planned*
 
 ### Validation
 - **The backend never trusts the frontend:** anyone can send requests directly (e.g. with curl), bypassing the frontend entirely. Frontend validation exists for quick user feedback, but every rule is enforced on the backend.
-- **Validation order: bind → trim → validate → database:** binding only catches malformed JSON (`INVALID_REQUEST`). Fields are then trimmed, and each request struct's `Validate()` method checks the trimmed values, returning a user-friendly error (`VALIDATION_FAILED`). Cheap checks run first, and the database is only touched once input is known to be valid.
+- **Validation order: bind → trim → validate → database:** binding only catches malformed JSON (`INVALID_REQUEST`). Each request struct's `Validate()` method then trims the text fields and checks the trimmed values, returning a user-friendly error (`VALIDATION_FAILED`). Cheap checks run first, and the database is only touched once input is known to be valid.
 - **Length limits as named constants, not magic numbers:** limits like the maximum topic name and description lengths are named constants used by `Validate()`, rather than numbers inside struct tags (Go can't use constants in tags). Lengths are counted in characters with `utf8.RuneCountInString`, matching PostgreSQL's `varchar`, rather than in bytes. The name limit also exists in `schema.sql` as `varchar(80)`, so both places carry a comment to keep them in sync.
 - **Handler validation first, database constraints as a safety net:** handlers reject bad input (missing or too-long names) with clear 400 messages, while database constraints (NOT NULL, unique indexes, foreign keys) catch anything that slips through.
 
 ### API design
-- **Create and update return the full resource:** POST returns 201 Created and PATCH returns 200 OK, both with the complete topic as saved. The frontend can update the screen immediately without a second request, and always displays what the server actually stored (e.g. trimmed text and the joined creator name), not its own copy. GET, POST and PATCH all return the same Topic shape.
+- **Create and update return the full resource:** POST returns 201 Created and PATCH returns 200 OK, both with the complete topic or post as saved. The frontend can update the screen immediately without a second request, and always displays what the server actually stored (e.g. trimmed text and the joined creator name), not its own copy. For each resource, fetching one, creating and updating all return the same shape.
 - **No server-side redirects:** the backend only returns data, and the frontend decides where to navigate afterwards (e.g. to the new topic's page, using the ID in the response). Redirects are avoided since this is a JSON API rather than a server-rendered site.
+- **`GET /topics/:id/posts` returns the topic and its posts together:** the topic page needs both, so the frontend only makes one request. Loading the topic first also separates a missing topic (404) from a topic with no posts yet (200 with an empty list).
+- **Posts are created at `POST /posts`, with the topic ID in the body:** the topic is treated as one of the post's fields and is validated alongside the others.
 - **PATCH rather than PUT for editing topics:** only the description changes while the name and creator stay untouched, which is a partial update of the topic. PUT would mean replacing the whole topic.
 - **PATCH on a missing ID returns 404 rather than creating a topic:** clients can't choose IDs (PostgreSQL generates them), a description alone isn't a complete topic, and silently creating something at a mistyped ID would hide mistakes.
 - **DELETE returns 204 No Content:** once a topic is deleted there is nothing left to return, so the response has no body.

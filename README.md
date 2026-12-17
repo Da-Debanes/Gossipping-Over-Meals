@@ -46,7 +46,7 @@ psql -d restaurant_forum -f seed.sql
 ```
 
 - `schema.sql` creates the tables. **It drops existing tables first, so it wipes all data each time it runs.** Only use it for a fresh setup.
-- `seed.sql` adds a default `Admin` user, a few starter topics with descriptions, and a sample post (so deleting a non-empty topic can be tested). Run it once after `schema.sql`; running it again adds a duplicate sample post.
+- `seed.sql` adds a default `Admin` user, a few starter topics with descriptions, and two sample posts under Italian (so listing posts and deleting a non-empty topic can be tested). Run it once after `schema.sql`; running it again adds duplicate sample posts.
 
 ### 4. Run the server
 From the `backend/` folder (not from `cmd/api`, or the `.env` file will not be found):
@@ -59,6 +59,8 @@ The server runs at `http://localhost:8000`.
 
 ### 5. Try it out
 
+**Topics**
+
 | Method | Route | Description |
 |---|---|---|
 | GET | `/topics` | List all topics, with each creator's username |
@@ -67,7 +69,27 @@ The server runs at `http://localhost:8000`.
 | PATCH | `/topics/:id` | Update a topic's description and return the updated topic. Body: `{"description": "New description"}` |
 | DELETE | `/topics/:id` | Delete a topic if it has no posts. Returns 204 No Content on success, 409 if the topic still has posts |
 
-Example:
+**Posts**
+
+| Method | Route | Description |
+|---|---|---|
+| GET | `/topics/:id/posts` | Get a topic and a summary of each post under it, oldest first |
+| GET | `/posts/:id` | Get one post in full by its ID |
+| POST | `/posts` | Create a post and return it. Body: see the fields below |
+
+Fields for creating a post:
+
+| Field | Required | Rule |
+|---|---|---|
+| `topic` | Yes | ID of an existing topic |
+| `name` | Yes | Restaurant name, up to 100 characters |
+| `rating` | Yes | Whole number from 1 to 5 |
+| `review` | No | Up to 10,000 characters |
+| `area` | No | Up to 80 characters |
+| `maps_link` | No | Up to 500 characters |
+| `menu_link` | No | Up to 500 characters |
+
+Examples:
 
 ```bash
 curl localhost:8000/topics
@@ -83,6 +105,14 @@ curl -X PATCH localhost:8000/topics/1 \
   -d '{"description": "Pasta, pizza and regional dishes"}'
 
 curl -X DELETE localhost:8000/topics/2
+
+curl localhost:8000/topics/1/posts
+
+curl localhost:8000/posts/1
+
+curl -X POST localhost:8000/posts \
+  -H "Content-Type: application/json" \
+  -d '{"topic": 1, "name": "Test Trattoria", "rating": 4, "area": "Bugis"}'
 ```
 
 ### Error responses
@@ -95,18 +125,23 @@ Every error response has the same shape, with a human-readable message and a fix
 | Code | Status | Meaning |
 |---|---|---|
 | `INVALID_REQUEST` | 400 | Malformed JSON, or the wrong shape |
-| `VALIDATION_FAILED` | 400 | A field breaks a rule (e.g. empty or too-long name) |
+| `VALIDATION_FAILED` | 400 | A field breaks a rule (e.g. empty or too-long name, or a rating outside 1 to 5) |
 | `INVALID_ID` | 400 | Non-numeric ID in the URL, e.g. `/topics/abc` |
 | `UNAUTHORIZED` | 401 | Not logged in *(planned)* |
 | `INVALID_CREDENTIALS` | 401 | Wrong username or password *(planned)* |
 | `FORBIDDEN` | 403 | Not the owner of the topic, post or comment *(planned)* |
-| `TOPIC_NOT_FOUND` | 404 | No topic with that ID |
-| `POST_NOT_FOUND` | 404 | No post with that ID *(planned)* |
+| `TOPIC_NOT_FOUND` | 404 | No topic with that ID, including when creating a post |
+| `POST_NOT_FOUND` | 404 | No post with that ID |
 | `COMMENT_NOT_FOUND` | 404 | No comment with that ID *(planned)* |
 | `TOPIC_ALREADY_EXISTS` | 409 | A topic with that name already exists (case-insensitive) |
 | `TOPIC_NOT_EMPTY` | 409 | Topic still has posts, so it can't be deleted |
 | `USERNAME_TAKEN` | 409 | Username already registered *(planned)* |
 | `INTERNAL_ERROR` | 500 | Something went wrong on the server |
+
+---
+
+## Design decisions
+The reasoning behind the main technical choices is in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ---
 
