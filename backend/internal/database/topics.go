@@ -90,13 +90,13 @@ func (s *Store) GetTopicByID(id int) (models.Topic, error) {
 var ErrDuplicateTopic = errors.New("topic already exists")
 
 // AddNewTopic returns the ID of the new topic formed from the values of m
-func (s *Store) AddNewTopic(m models.Topic) (int, error) {
+func (s *Store) AddNewTopic(m models.CreateTopicRequest, id int) (int, error) {
 	query := `INSERT INTO topics
 				(name, description, created_by)
 				VALUES ($1,$2,$3)
 				RETURNING topic_id`
 
-	topicRow := s.db.QueryRow(query, m.Name, m.Description, m.CreatedBy)
+	topicRow := s.db.QueryRow(query, m.Name, m.Description, id)
 
 	var topicID int
 	if err := topicRow.Scan(&topicID); err != nil {

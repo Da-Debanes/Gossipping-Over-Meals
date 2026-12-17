@@ -8,6 +8,7 @@ INSERT INTO topics (name, description, created_by) VALUES
     ('Mexican', 'I love Taco Tuesdays', 1)
     ON CONFLICT DO NOTHING;
 
-INSERT INTO posts (topic_id, created_by, restaurant_name, review) VALUES
-    (1, 1, 'The Spread', 'They have a delicous spicy garlicky arrabiata pasta which just hits the spot. Though they have a tendency to undercook the pasta so its always good to ask them to overcook is (2-3x overcooked). They also sell a spaghetti burratina which is a tomato based pasta with burrata and it tastes really fresh and good too though its not avaiulable all the time.')
+INSERT INTO posts (topic_id, created_by, restaurant_name, ratings, review) VALUES
+    (1, 1, 'The Spread', 5, 'They have a delicous spicy garlicky arrabiata pasta which just hits the spot. Though they have a tendency to undercook the pasta so its always good to ask them to overcook is (2-3x overcooked).'),
+    (1, 1, 'Io Italian Osterio', 5, 'nice arrabiata pasta but expensive')
     ON CONFLICT DO NOTHING;

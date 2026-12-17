@@ -22,6 +22,12 @@ CREATE TABLE posts (
     post_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     topic_id BIGINT NOT NULL REFERENCES topics(topic_id) ON DELETE RESTRICT,
     created_by BIGINT NOT NULL REFERENCES users(user_id),
-    restaurant_name varchar(100) NOT NULL,
-    review varchar(10_000) NOT NULL DEFAULT '' -- Keep in sync with MaxPostReviewLength in models/post.go
+    restaurant_name varchar(100) NOT NULL, -- Keep in sync with MaxPostNameLength in models/post.go
+    created_at TIMESTAMPTZ DEFAULT now(),
+    ratings SMALLINT NOT NULL CHECK (ratings BETWEEN 1 AND 5),
+    review varchar(10_000) NOT NULL DEFAULT '', -- Keep in sync with MaxPostReviewLength in models/post.go
+    area varchar(80) NOT NULL DEFAULT '', -- Keep in sync with MaxPostAreaLength in models/post.go
+    maps_link varchar(500) NOT NULL DEFAULT '', -- Keep in sync with MaxPostLinkLength in models/post.go
+    menu_link varchar(500) NOT NULL DEFAULT '', -- same as above
+    updated_at TIMESTAMPTZ DEFAULT 
 );

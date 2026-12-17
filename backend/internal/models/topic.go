@@ -3,8 +3,14 @@ package models
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 )
+
+// Holds the maximum allowable lengths for these fields
+// Check with schema.sql to ensure they align
+const MaxTopicNameLength int = 80
+const MaxTopicDescriptionLength int = 1000
 
 // Topic holds the details for each individual topic
 type Topic struct {
@@ -26,13 +32,10 @@ type PatchTopicRequest struct {
 	Description string `json:"description"`
 }
 
-// Holds the maximum allowable lengths for these fields
-// Check with schema.sql to ensure they align
-const MaxTopicNameLength int = 80
-const MaxTopicDescriptionLength int = 1000
-
 // Validate returns error which specifies which validation check failed for CreateTopicRequest
+// For string fields any spaces are also trimmed
 func (r *CreateTopicRequest) Validate() error {
+	r.Name = strings.TrimSpace(r.Name)
 	if r.Name == "" {
 		return errors.New("Topic name is required")
 	}
@@ -41,6 +44,7 @@ func (r *CreateTopicRequest) Validate() error {
 		return fmt.Errorf("Topic name must be at most %d characters", MaxTopicNameLength)
 	}
 
+	r.Description = strings.TrimSpace(r.Description)
 	if utf8.RuneCountInString(r.Description) > MaxTopicDescriptionLength {
 		return fmt.Errorf("Description must be at most %d characters", MaxTopicDescriptionLength)
 	}
@@ -49,7 +53,9 @@ func (r *CreateTopicRequest) Validate() error {
 }
 
 // Validate returns error which specifies whether the description length validation check failed for PatchTopicRequest
+// For string fields any spaces are also trimmed
 func (r *PatchTopicRequest) Validate() error {
+	r.Description = strings.TrimSpace(r.Description)
 	if utf8.RuneCountInString(r.Description) > MaxTopicDescriptionLength {
 		return fmt.Errorf("Description must be at most %d characters", MaxTopicDescriptionLength)
 	}

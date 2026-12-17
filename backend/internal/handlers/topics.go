@@ -6,7 +6,6 @@ import (
 
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/database"
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
@@ -30,7 +29,6 @@ func GetTopics(s *database.Store) func(*gin.Context) {
 // Returns 400 for non-integer id, 404 for topic not found
 func GetTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		// Convert the given id to an integer first
 		id, err := strconv.Atoi(c.Param("id"))
 		if err != nil {
 			// Ex: /topics/abc
@@ -69,9 +67,6 @@ func PostNewTopic(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		request.Name = strings.TrimSpace(request.Name)
-		request.Description = strings.TrimSpace(request.Description)
-
 		// Catching the missing name, name and description length issues before query to avoid backward error propagation
 		if err := request.Validate(); err != nil {
 			respondError(c, http.StatusBadRequest, CodeValidationFailed, err.Error())
@@ -79,10 +74,10 @@ func PostNewTopic(s *database.Store) func(*gin.Context) {
 		}
 
 		// TODO: replace with logged-in user's ID once auth exists.
-		// Currently using Admin (me) as base userID
-		model := models.Topic{Name: request.Name, Description: request.Description, CreatedBy: 1}
+		// Currently using Admin (me) as base userID (Hardcoded)
+		createdBy := 1
 
-		topicID, err := s.AddNewTopic(model)
+		topicID, err := s.AddNewTopic(request, createdBy)
 		if err != nil {
 			// Duplicate topic name error
 			if errors.Is(err, database.ErrDuplicateTopic) {
@@ -125,7 +120,6 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		request.Description = strings.TrimSpace(request.Description)
 		// Catching description length issues before query to avoid backward error propagation
 		if err := request.Validate(); err != nil {
 			respondError(c, http.StatusBadRequest, CodeValidationFailed, err.Error())
