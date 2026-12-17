@@ -25,7 +25,7 @@ type PostSimple struct {
 	CreatorName string    `json:"creator_name"`
 	CreatedAt   time.Time `json:"created_at"`
 	Area        string    `json:"area"`
-	Ratings     int       `json:"ratings"`
+	Rating      int       `json:"rating"`
 }
 
 type Post struct {
@@ -35,7 +35,7 @@ type Post struct {
 	CreatedBy   int        `json:"created_by"`
 	CreatorName string     `json:"creator_name"`
 	CreatedAt   *time.Time `json:"created_at"`
-	Ratings     int        `json:"ratings"`
+	Rating      int        `json:"rating"`
 	Review      string     `json:"review"`
 	Area        string     `json:"area"`
 	MapLink     string     `json:"maps_link"`
@@ -51,14 +51,13 @@ type TopicPage struct {
 
 // CreatePostRequest accepts the fields needed to create a new post
 type CreatePostRequest struct {
-	Topic     int       `json:"topic"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
-	Ratings   int       `json:"ratings"`
-	Review    string    `json:"review"`
-	Area      string    `json:"area"`
-	MapLink   string    `json:"maps_link"`
-	MenuLink  string    `json:"menu_link"`
+	Topic    int    `json:"topic"`
+	Name     string `json:"name"`
+	Rating   int    `json:"rating"`
+	Review   string `json:"review"`
+	Area     string `json:"area"`
+	MapLink  string `json:"maps_link"`
+	MenuLink string `json:"menu_link"`
 }
 
 // Validate returns error which specifies which validation check failed for PostSimple
@@ -73,19 +72,15 @@ func (r *CreatePostRequest) Validate() error {
 		return errors.New("Post name is required")
 	}
 
-	if utf8.RuneCountInString(r.Name) > MaxTopicNameLength {
+	if utf8.RuneCountInString(r.Name) > MaxPostNameLength {
 		return fmt.Errorf("Post name must be at most %d characters", MaxPostNameLength)
 	}
 
-	if r.CreatedAt.IsZero() {
-		r.CreatedAt = time.Now().UTC()
-	}
-
-	if r.Ratings == 0 {
+	if r.Rating == 0 {
 		return errors.New("Post rating is required")
 	}
 
-	if r.Ratings < 1 || r.Ratings > 5 {
+	if r.Rating < 1 || r.Rating > 5 {
 		return errors.New("Post rating must be between 1 and 5")
 	}
 

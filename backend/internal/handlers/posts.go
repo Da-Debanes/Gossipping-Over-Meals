@@ -111,6 +111,10 @@ func PostNewPost(s *database.Store) func(*gin.Context) {
 
 		post, err := s.GetPostByID(postID)
 		if err != nil {
+			if errors.Is(err, database.ErrTopicNotFound) {
+				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
+				return
+			}
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified post")
 			return

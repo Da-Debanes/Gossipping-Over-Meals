@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
 )
 
@@ -20,7 +23,7 @@ func (s *Store) GetAllPosts(id int) ([]models.PostSimple, error) {
 				user_name,
 				created_at,
 				area,
-				ratings
+				rating
 			FROM posts
 			INNER JOIN users
 				ON created_by = user_id
@@ -37,7 +40,7 @@ func (s *Store) GetAllPosts(id int) ([]models.PostSimple, error) {
 	for rows.Next() {
 		var p models.PostSimple
 
-		err := rows.Scan(&p.ID, &p.Topic, &p.Name, &p.CreatedBy, &p.CreatorName, &p.CreatedAt, &p.Area, &p.Ratings)
+		err := rows.Scan(&p.ID, &p.Topic, &p.Name, &p.CreatedBy, &p.CreatorName, &p.CreatedAt, &p.Area, &p.Rating)
 		if err != nil {
 			return nil, fmt.Errorf("formatting data to model.PostSimple: %w", err)
 		}
@@ -65,7 +68,7 @@ func (s *Store) GetPostByID(id int) (models.Post, error) {
 				user_name,
 				restaurant_name, 
 				created_at,
-				ratings,
+				rating,
 				review,
 				area,
 				maps_link,
@@ -81,7 +84,7 @@ func (s *Store) GetPostByID(id int) (models.Post, error) {
 	var p models.Post
 
 	err := row.Scan(&p.ID, &p.Topic, &p.CreatedBy, &p.CreatorName, &p.Name, &p.CreatedAt,
-		&p.Ratings, &p.Review, &p.Area, &p.MapLink, &p.MenuLink, &p.UpdatedAt)
+		&p.Rating, &p.Review, &p.Area, &p.MapLink, &p.MenuLink, &p.UpdatedAt)
 
 	if err != nil {
 		// Isolate case where no match for ID
@@ -99,16 +102,22 @@ func (s *Store) GetPostByID(id int) (models.Post, error) {
 // AddNewPost returns the ID of the new topic formed from the values of m
 func (s *Store) AddNewPost(m models.CreatePostRequest, id int) (int, error) {
 	query := `INSERT INTO posts
-				(topic_id, created_by, restaurant_name, created_at,
-				ratings, review, area, maps_link, menu_link)
-				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+				(topic_id, created_by, restaurant_name, rating,
+				review, area, maps_link, menu_link)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 				RETURNING post_id`
 
-	postRow := s.db.QueryRow(query, m.Topic, id, m.Name, m.CreatedAt, m.Ratings,
+	postRow := s.db.QueryRow(query, m.Topic, id, m.Name, m.Rating,
 		m.Review, m.Area, m.MapLink, m.MenuLink)
 
 	var postID int
 	if err := postRow.Scan(&postID); err != nil {
+
+		var pgErr *pgconn.PgError
+		// No topic to store post into
+		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.ForeignKeyViolation {
+			return 0, ErrTopicNotFound
+		}
 		return 0, fmt.Errorf("inserting post: %w", err)
 	}
 

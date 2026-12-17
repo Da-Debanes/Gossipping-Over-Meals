@@ -29,5 +29,5 @@ CREATE TABLE posts (
     area varchar(80) NOT NULL DEFAULT '', -- Keep in sync with MaxPostAreaLength in models/post.go
     maps_link varchar(500) NOT NULL DEFAULT '', -- Keep in sync with MaxPostLinkLength in models/post.go
     menu_link varchar(500) NOT NULL DEFAULT '', -- same as above
-    updated_at TIMESTAMPTZ DEFAULT 
+    updated_at TIMESTAMPTZ
 );
