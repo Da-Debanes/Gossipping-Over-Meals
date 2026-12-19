@@ -159,7 +159,7 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 
 			// All other server errors
 			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete post")
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update post")
 			return
 		}
 

@@ -3,7 +3,7 @@
 
 **By:** Das Debansha
 
-A restaurant-review forum. Topics are cuisines or restaurant types, posts are individual restaurants filled in through a structured form, and users discuss each restaurant in the comments.
+A restaurant-review forum. Topics are cuisines or restaurant types, each post is one person's review of a restaurant, filled in through a structured form, and users discuss each review in the comments.
 
 ---
 
@@ -76,8 +76,10 @@ The server runs at `http://localhost:8000`.
 | GET | `/topics/:id/posts` | Get a topic and a summary of each post under it, oldest first |
 | GET | `/posts/:id` | Get one post in full by its ID |
 | POST | `/posts` | Create a post and return it. Body: see the fields below |
+| PUT | `/posts/:id` | Replace a post's rating, review, area and links, and return the updated post. Any optional field left out is cleared |
+| DELETE | `/posts/:id` | Delete a post. Returns 204 No Content on success |
 
-Fields for creating a post:
+Fields for creating a post. Updating uses the same fields and rules, except that `topic` and `name` can't be changed and are ignored if sent:
 
 | Field | Required | Rule |
 |---|---|---|
@@ -113,6 +115,12 @@ curl localhost:8000/posts/1
 curl -X POST localhost:8000/posts \
   -H "Content-Type: application/json" \
   -d '{"topic": 1, "name": "Test Trattoria", "rating": 4, "area": "Bugis"}'
+
+curl -X PUT localhost:8000/posts/1 \
+  -H "Content-Type: application/json" \
+  -d '{"rating": 4, "review": "Still good on a second visit", "area": "Bugis", "maps_link": "", "menu_link": ""}'
+
+curl -X DELETE localhost:8000/posts/2
 ```
 
 ### Error responses

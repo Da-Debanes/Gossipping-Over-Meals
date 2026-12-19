@@ -163,7 +163,7 @@ func (s *Store) DeletePost(id int) error {
 
 	rowsAffected, err := res.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("get rows affected: %W", err)
+		return fmt.Errorf("get rows affected: %w", err)
 	}
 	if rowsAffected == 0 {
 		return ErrPostNotFound

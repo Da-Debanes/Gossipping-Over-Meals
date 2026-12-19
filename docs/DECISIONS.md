@@ -1,5 +1,5 @@
 # Architecture Decision Record
-*As of 18/12/2026*
+*As of 19/12/2026*
 Includes both decisions implemented and soon to be implemented (marked *planned*).
 
 ### Tech stack
@@ -38,9 +38,11 @@ Includes both decisions implemented and soon to be implemented (marked *planned*
 - **Description length capped:** an upper limit of 1000 characters on topic descriptions stops oversized requests. Long-form writing belongs in posts, where reviews can be up to 10,000 characters.
 - **Readable topic URLs via slugs:** since names never change, each topic will get a permanent URL-safe slug generated from its name (e.g. "Korean BBQ" becomes `korean-bbq`) for frontend URLs like `/topics/korean-bbq`. Integer IDs remain the primary key internally. *(planned)*
 - **Structured restaurant posts:** posts store fields like area, rating, maps link and menu link instead of free text, so restaurants can be compared and, later, filtered.
+- **A post is one person's review, so a restaurant can have many posts:** limiting each restaurant to a single post would let one user monopolise it with a bad review. The known limitation is that a popular restaurant, or one persistent user, could flood a topic with posts.
+- **A post's restaurant name and topic are permanent:** this follows the same theme as topic names, where identities are fixed and content is editable. Neither field exists in `UpdatePostRequest`, so both are ignored if a client sends them. The trade-off is that fixing a typo in the name means deleting and reposting.
 - **Only restaurant name and rating are required in a post:** together they are the minimum that makes a post useful. Area, review, maps link and menu link are optional, and default to an empty string for the same reason as topic descriptions.
 - **Ratings are whole numbers from 1 to 5:** checked in `Validate()` for a clear error message, and by a `CHECK` constraint in the database as a safety net.
-- **created_at and updated_at timestamps:** support showing post times and marking edited content. PostgreSQL sets `created_at` itself, and clients can't send it, so post dates can't be faked. `updated_at` stays NULL until a post is first edited, so NULL means "never edited". *(setting updated_at on edit: planned)*
+- **created_at and updated_at timestamps:** support showing post times and marking edited content. PostgreSQL sets `created_at` itself, and clients can't send it, so post dates can't be faked. `updated_at` stays NULL until a post is first edited, so NULL means "never edited". Both use the database's `now()` rather than Go's clock, so the two times can always be compared safely.
 - **Passwords stored only as bcrypt hashes:** plain-text passwords are never stored or logged, as the assignment requires. *(planned)*
 - **Index on comments.post_id:** loading a post's comments is the most frequent query, and an index makes it fast as the table grows. *(planned)*
 
@@ -61,14 +63,16 @@ Includes both decisions implemented and soon to be implemented (marked *planned*
 - **Handler validation first, database constraints as a safety net:** handlers reject bad input (missing or too-long names) with clear 400 messages, while database constraints (NOT NULL, unique indexes, foreign keys) catch anything that slips through.
 
 ### API design
-- **Create and update return the full resource:** POST returns 201 Created and PATCH returns 200 OK, both with the complete topic or post as saved. The frontend can update the screen immediately without a second request, and always displays what the server actually stored (e.g. trimmed text and the joined creator name), not its own copy. For each resource, fetching one, creating and updating all return the same shape.
+- **Create and update return the full resource:** POST returns 201 Created and PATCH and PUT return 200 OK, all with the complete topic or post as saved. The frontend can update the screen immediately without a second request, and always displays what the server actually stored (e.g. trimmed text and the joined creator name), not its own copy. For each resource, fetching one, creating and updating all return the same shape.
 - **No server-side redirects:** the backend only returns data, and the frontend decides where to navigate afterwards (e.g. to the new topic's page, using the ID in the response). Redirects are avoided since this is a JSON API rather than a server-rendered site.
 - **`GET /topics/:id/posts` returns the topic and its posts together:** the topic page needs both, so the frontend only makes one request. Loading the topic first also separates a missing topic (404) from a topic with no posts yet (200 with an empty list).
 - **Posts are created at `POST /posts`, with the topic ID in the body:** the topic is treated as one of the post's fields and is validated alongside the others.
 - **PATCH rather than PUT for editing topics:** only the description changes while the name and creator stay untouched, which is a partial update of the topic. PUT would mean replacing the whole topic.
+- **PUT rather than PATCH for editing posts:** the edit form will be prefilled with the post's current values and send every editable field, so each update is a full replacement. This avoids having to tell "field not sent" apart from "field cleared", which a partial update would need pointers for. The trade-off is that a client leaving out an optional field clears it. A missing rating is rejected by `Validate()`.
 - **PATCH on a missing ID returns 404 rather than creating a topic:** clients can't choose IDs (PostgreSQL generates them), a description alone isn't a complete topic, and silently creating something at a mistyped ID would hide mistakes.
-- **DELETE returns 204 No Content:** once a topic is deleted there is nothing left to return, so the response has no body.
-- **Fetch first, then update or delete:** PATCH and DELETE first load the topic (404 if missing), then make the change. This order leaves a clear slot for the ownership check (403) once authentication exists. The Store also checks that the UPDATE or DELETE affected a row, as a safety net if the topic was deleted in between.
+- **DELETE returns 204 No Content:** once a topic or post is deleted there is nothing left to return, so the response has no body.
+- **Fetch first, then update or delete:** PATCH, PUT and DELETE first load the topic or post (404 if missing), then make the change. This order leaves a clear slot for the ownership check (403) once authentication exists. The Store also checks that the UPDATE or DELETE affected a row, as a safety net if it was deleted in between.
+- **Deleting a post removes it completely for now:** once comments exist, deleting a post could instead keep the comments and show the review and author as [deleted], like Reddit, since other people wrote those comments. If time runs short, comments will be deleted along with their post. *(planned)*
 
 ### Permissions
 - **Users create and manage their own topics:** topics store created_by, so only the creator can edit a topic's description or delete it, enforced on the backend.
