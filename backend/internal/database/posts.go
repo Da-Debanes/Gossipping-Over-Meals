@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -99,15 +100,15 @@ func (s *Store) GetPostByID(id int) (models.Post, error) {
 	return p, nil
 }
 
-// AddNewPost returns the ID of the new topic formed from the values of m
-func (s *Store) AddNewPost(m models.CreatePostRequest, id int) (int, error) {
+// AddNewPost returns the ID of the new post formed from the values of m
+func (s *Store) AddNewPost(m models.CreatePostRequest, user_id int) (int, error) {
 	query := `INSERT INTO posts
 				(topic_id, created_by, restaurant_name, rating,
 				review, area, maps_link, menu_link)
 				VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 				RETURNING post_id`
 
-	postRow := s.db.QueryRow(query, m.Topic, id, m.Name, m.Rating,
+	postRow := s.db.QueryRow(query, m.Topic, user_id, m.Name, m.Rating,
 		m.Review, m.Area, m.MapLink, m.MenuLink)
 
 	var postID int
@@ -122,4 +123,52 @@ func (s *Store) AddNewPost(m models.CreatePostRequest, id int) (int, error) {
 	}
 
 	return postID, nil
+}
+
+func (s *Store) UpdatePost(m models.UpdatePostRequest, post_id int) error {
+	query := `UPDATE posts
+				SET rating = $1,
+					review = $2,
+					area = $3,
+					maps_link = $4,
+					menu_link = $5,
+					updated_at = $6
+				WHERE post_id = $7`
+
+	res, err := s.db.Exec(query, m.Rating, m.Review, m.Area,
+		m.MapLink, m.MenuLink, time.Now(), post_id)
+	if err != nil {
+		return fmt.Errorf("update post fields: %w", err)
+	}
+
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get rows affected: %w", err)
+	}
+	if rowsAffected == 0 {
+		return ErrPostNotFound
+	}
+
+	return nil
+}
+
+// DeletePost deletes a post of given id from database
+func (s *Store) DeletePost(id int) error {
+	query := `DELETE FROM posts WHERE post_id = $1`
+
+	res, err := s.db.Exec(query, id)
+
+	if err != nil {
+		return fmt.Errorf("delete post: %w", err)
+	}
+
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get rows affected: %W", err)
+	}
+	if rowsAffected == 0 {
+		return ErrPostNotFound
+	}
+
+	return nil
 }

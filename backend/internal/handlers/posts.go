@@ -54,7 +54,7 @@ func GetTopicPosts(s *database.Store) func(*gin.Context) {
 // Returns 400 for non-integer id, 404 for topic not found
 func GetPostByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		id, err := strconv.Atoi(c.Param("id"))
+		post_id, err := strconv.Atoi(c.Param("id"))
 		if err != nil {
 			// Ex: /posts/abc
 			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
@@ -62,9 +62,9 @@ func GetPostByID(s *database.Store) func(*gin.Context) {
 		}
 
 		// Attempt to get the post
-		post, err := s.GetPostByID(id)
+		post, err := s.GetPostByID(post_id)
 		if err != nil {
-			// Topic not found case
+			// Post not found case
 			if errors.Is(err, database.ErrPostNotFound) {
 				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
 				return
@@ -121,5 +121,90 @@ func PostNewPost(s *database.Store) func(*gin.Context) {
 			return
 		}
 		c.JSON(http.StatusCreated, post)
+	}
+}
+
+func PostUpdatedPost(s *database.Store) func(*gin.Context) {
+	return func(c *gin.Context) {
+		var request models.UpdatePostRequest
+
+		post_id, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			// Ex: /posts/abc
+			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
+			return
+		}
+
+		// Error arising from not being able to fit the JSON into the Struct
+		if err := c.ShouldBindJSON(&request); err != nil {
+			respondError(c, http.StatusBadRequest, CodeInvalidRequest, "Request does not match format")
+			return
+		}
+
+		// Catching missing field and field length issues before query
+		if err := request.Validate(); err != nil {
+			respondError(c, http.StatusBadRequest, CodeValidationFailed, err.Error())
+			return
+		}
+
+		if err := s.UpdatePost(request, post_id); err != nil {
+			if errors.Is(err, database.ErrPostNotFound) {
+				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
+				return
+			}
+
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update post")
+			return
+		}
+
+		post, err := s.GetPostByID(post_id)
+		if err != nil {
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified post")
+			return
+		}
+
+		c.JSON(http.StatusCreated, post)
+	}
+}
+
+// DeletePostByID handles POST /posts/:id
+// Returns 400 for invalid ID, 404 for post not found
+func DeletePostByID(s *database.Store) func(*gin.Context) {
+	return func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			// Ex: /topics/abc
+			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
+			return
+		}
+
+		// See if the post even exists
+		if _, err := s.GetPostByID(id); err != nil {
+			// Post not found case
+			if errors.Is(err, database.ErrPostNotFound) {
+				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
+				return
+			}
+
+			// All other server errors
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete post")
+			return
+		}
+
+		if err := s.DeletePost(id); err != nil {
+			if errors.Is(err, database.ErrPostNotFound) {
+				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
+				return
+			}
+
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete post")
+			return
+		}
+
+		c.Status(http.StatusNoContent)
 	}
 }
