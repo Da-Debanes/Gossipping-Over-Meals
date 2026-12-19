@@ -124,6 +124,7 @@ func (s *Store) AddNewPost(m models.CreatePostRequest, user_id int) (int, error)
 	return postID, nil
 }
 
+// UpdatePost saves the updated details and time updated of a given post
 func (s *Store) UpdatePost(m models.UpdatePostRequest, post_id int) error {
 	query := `UPDATE posts
 				SET rating = $1,
@@ -140,15 +141,8 @@ func (s *Store) UpdatePost(m models.UpdatePostRequest, post_id int) error {
 		return fmt.Errorf("update post fields: %w", err)
 	}
 
-	rowsAffected, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("get rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		return ErrPostNotFound
-	}
-
-	return nil
+	// ensures at least one row affected, if not raise error as query did not work
+	return checkRowsAffected(res, ErrPostNotFound)
 }
 
 // DeletePost deletes a post of given id from database
@@ -161,13 +155,6 @@ func (s *Store) DeletePost(id int) error {
 		return fmt.Errorf("delete post: %w", err)
 	}
 
-	rowsAffected, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("get rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		return ErrPostNotFound
-	}
-
-	return nil
+	// ensures at least one row affected, if not raise error as query did not work
+	return checkRowsAffected(res, ErrPostNotFound)
 }

@@ -123,15 +123,7 @@ func (s *Store) UpdateTopicDescription(id int, desc string) error {
 		return fmt.Errorf("update topic description: %w", err)
 	}
 
-	rowsAffected, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("get rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		return ErrTopicNotFound
-	}
-
-	return nil
+	return checkRowsAffected(res, ErrTopicNotFound)
 }
 
 // ErrTopicNotEmpty returned when client tries to delete a topic with posts already in them
@@ -153,13 +145,5 @@ func (s *Store) DeleteEmptyTopic(id int) error {
 		return fmt.Errorf("delete topic: %w", err)
 	}
 
-	rowsAffected, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("get rows affected: %w", err)
-	}
-	if rowsAffected == 0 {
-		return ErrTopicNotFound
-	}
-
-	return nil
+	return checkRowsAffected(res, ErrTopicNotFound)
 }

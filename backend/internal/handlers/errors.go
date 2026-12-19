@@ -1,11 +1,6 @@
 package handlers
 
-import (
-	"net/http"
-	"strconv"
-
-	"github.com/gin-gonic/gin"
-)
+import "github.com/gin-gonic/gin"
 
 type ErrorCode string
 
@@ -35,14 +30,4 @@ type errorResponse struct {
 func respondError(c *gin.Context, status int, code ErrorCode, msg string) {
 	response := errorResponse{Error: msg, Code: code}
 	c.JSON(status, response)
-}
-
-func parseID(c *gin.Context) (int, error) {
-	id, err := strconv.Atoi(c.Param("id"))
-	if err != nil {
-		// Ex: /topics/abc
-		respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
-		return 0, err
-	}
-	return id, nil
 }

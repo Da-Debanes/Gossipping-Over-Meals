@@ -69,6 +69,31 @@ type UpdatePostRequest struct {
 	MenuLink string `json:"menu_link"`
 }
 
+// ValidatePostContent returns error which specifies which validation check failed for the following 5 fields
+func validatePostContent(rating int, review string, area string, maplink string, menulink string) error {
+	if rating == 0 {
+		return errors.New("Post rating is required")
+	}
+
+	if rating < 1 || rating > 5 {
+		return errors.New("Post rating must be between 1 and 5")
+	}
+
+	if utf8.RuneCountInString(review) > MaxPostReviewLength {
+		return fmt.Errorf("Post review must be at most %d characters", MaxPostReviewLength)
+	}
+
+	if utf8.RuneCountInString(area) > MaxPostAreaLength {
+		return fmt.Errorf("Post area must be at most %d characters", MaxPostAreaLength)
+	}
+
+	if utf8.RuneCountInString(maplink) > MaxPostLinkLength || utf8.RuneCountInString(menulink) > MaxPostLinkLength {
+		return fmt.Errorf("Links in a post must be at most %d characters", MaxPostLinkLength)
+	}
+
+	return nil
+}
+
 // Validate returns error which specifies which validation check failed for CreatePostRequest
 // For string fields any spaces are also trimmed
 func (r *CreatePostRequest) Validate() error {
@@ -85,59 +110,21 @@ func (r *CreatePostRequest) Validate() error {
 		return fmt.Errorf("Post name must be at most %d characters", MaxPostNameLength)
 	}
 
-	if r.Rating == 0 {
-		return errors.New("Post rating is required")
-	}
-
-	if r.Rating < 1 || r.Rating > 5 {
-		return errors.New("Post rating must be between 1 and 5")
-	}
-
 	r.Review = strings.TrimSpace(r.Review)
-	if utf8.RuneCountInString(r.Review) > MaxPostReviewLength {
-		return fmt.Errorf("Post review must be at most %d characters", MaxPostReviewLength)
-	}
-
 	r.Area = strings.TrimSpace(r.Area)
-	if utf8.RuneCountInString(r.Area) > MaxPostAreaLength {
-		return fmt.Errorf("Post area must be at most %d characters", MaxPostAreaLength)
-	}
-
 	r.MapLink = strings.TrimSpace(r.MapLink)
 	r.MenuLink = strings.TrimSpace(r.MenuLink)
-	if utf8.RuneCountInString(r.MapLink) > MaxPostLinkLength || utf8.RuneCountInString(r.MenuLink) > MaxPostLinkLength {
-		return fmt.Errorf("Links in a post must be at most %d characters", MaxPostLinkLength)
-	}
 
-	return nil
+	return validatePostContent(r.Rating, r.Review, r.Area, r.MapLink, r.MenuLink)
 }
 
 // Validate returns error which specifies which validation check failed for UpdatePostRequest
 // For string fields any spaces are also trimmed
 func (r *UpdatePostRequest) Validate() error {
-	if r.Rating == 0 {
-		return errors.New("Post rating is required")
-	}
-
-	if r.Rating < 1 || r.Rating > 5 {
-		return errors.New("Post rating must be between 1 and 5")
-	}
-
 	r.Review = strings.TrimSpace(r.Review)
-	if utf8.RuneCountInString(r.Review) > MaxPostReviewLength {
-		return fmt.Errorf("Post review must be at most %d characters", MaxPostReviewLength)
-	}
-
 	r.Area = strings.TrimSpace(r.Area)
-	if utf8.RuneCountInString(r.Area) > MaxPostAreaLength {
-		return fmt.Errorf("Post area must be at most %d characters", MaxPostAreaLength)
-	}
-
 	r.MapLink = strings.TrimSpace(r.MapLink)
 	r.MenuLink = strings.TrimSpace(r.MenuLink)
-	if utf8.RuneCountInString(r.MapLink) > MaxPostLinkLength || utf8.RuneCountInString(r.MenuLink) > MaxPostLinkLength {
-		return fmt.Errorf("Links in a post must be at most %d characters", MaxPostLinkLength)
-	}
 
-	return nil
+	return validatePostContent(r.Rating, r.Review, r.Area, r.MapLink, r.MenuLink)
 }

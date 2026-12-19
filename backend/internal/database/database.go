@@ -30,3 +30,15 @@ type Store struct {
 func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
 }
+
+func checkRowsAffected(res sql.Result, errNotFound error) error {
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get rows affected: %w", err)
+	}
+	if rowsAffected == 0 {
+		return errNotFound
+	}
+
+	return nil
+}
