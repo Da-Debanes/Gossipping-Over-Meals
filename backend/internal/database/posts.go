@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -132,11 +131,11 @@ func (s *Store) UpdatePost(m models.UpdatePostRequest, post_id int) error {
 					area = $3,
 					maps_link = $4,
 					menu_link = $5,
-					updated_at = $6
-				WHERE post_id = $7`
+					updated_at = now()
+				WHERE post_id = $6`
 
 	res, err := s.db.Exec(query, m.Rating, m.Review, m.Area,
-		m.MapLink, m.MenuLink, time.Now(), post_id)
+		m.MapLink, m.MenuLink, post_id)
 	if err != nil {
 		return fmt.Errorf("update post fields: %w", err)
 	}

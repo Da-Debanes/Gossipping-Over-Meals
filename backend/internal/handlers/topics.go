@@ -141,6 +141,8 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
+		// TODO: Authorisation checks
+
 		if err := s.UpdateTopicDescription(id, request.Description); err != nil {
 			// Topic not found case
 			if errors.Is(err, database.ErrTopicNotFound) {
@@ -183,6 +185,8 @@ func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete topic")
 			return
 		}
+
+		// TODO: Authorisation checks
 
 		if err := s.DeleteEmptyTopic(id); err != nil {
 			// Topic not empty case

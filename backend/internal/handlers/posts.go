@@ -16,7 +16,7 @@ import (
 // Returns 400 for non-integer id, 404 for topic not found
 func GetTopicPosts(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		id, err := strconv.Atoi(c.Param("id"))
+		topicID, err := strconv.Atoi(c.Param("id"))
 		if err != nil {
 			// Ex: /topics/abc
 			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
@@ -24,7 +24,7 @@ func GetTopicPosts(s *database.Store) func(*gin.Context) {
 		}
 
 		// Attempt to get the topic
-		topic, err := s.GetTopicByID(id)
+		topic, err := s.GetTopicByID(topicID)
 		if err != nil {
 			// Topic not found case
 			if errors.Is(err, database.ErrTopicNotFound) {
@@ -39,7 +39,7 @@ func GetTopicPosts(s *database.Store) func(*gin.Context) {
 		}
 
 		//Attempt to get the posts
-		posts, err := s.GetAllPosts(id)
+		posts, err := s.GetAllPosts(topicID)
 		if err != nil {
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Failed to load posts for specified topic")
@@ -54,7 +54,7 @@ func GetTopicPosts(s *database.Store) func(*gin.Context) {
 // Returns 400 for non-integer id, 404 for topic not found
 func GetPostByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		post_id, err := strconv.Atoi(c.Param("id"))
+		postID, err := strconv.Atoi(c.Param("id"))
 		if err != nil {
 			// Ex: /posts/abc
 			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
@@ -62,7 +62,7 @@ func GetPostByID(s *database.Store) func(*gin.Context) {
 		}
 
 		// Attempt to get the post
-		post, err := s.GetPostByID(post_id)
+		post, err := s.GetPostByID(postID)
 		if err != nil {
 			// Post not found case
 			if errors.Is(err, database.ErrPostNotFound) {
@@ -124,11 +124,13 @@ func PostNewPost(s *database.Store) func(*gin.Context) {
 	}
 }
 
-func PostUpdatedPost(s *database.Store) func(*gin.Context) {
+// PutPostByID handles PUT /posts/:id
+// Returns 400 for malformed JSON or invalid rquests, 404 for missing post
+func PutPostByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		var request models.UpdatePostRequest
 
-		post_id, err := strconv.Atoi(c.Param("id"))
+		postID, err := strconv.Atoi(c.Param("id"))
 		if err != nil {
 			// Ex: /posts/abc
 			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
@@ -147,41 +149,8 @@ func PostUpdatedPost(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		if err := s.UpdatePost(request, post_id); err != nil {
-			if errors.Is(err, database.ErrPostNotFound) {
-				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
-				return
-			}
-
-			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update post")
-			return
-		}
-
-		post, err := s.GetPostByID(post_id)
-		if err != nil {
-			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified post")
-			return
-		}
-
-		c.JSON(http.StatusCreated, post)
-	}
-}
-
-// DeletePostByID handles POST /posts/:id
-// Returns 400 for invalid ID, 404 for post not found
-func DeletePostByID(s *database.Store) func(*gin.Context) {
-	return func(c *gin.Context) {
-		id, err := strconv.Atoi(c.Param("id"))
-		if err != nil {
-			// Ex: /topics/abc
-			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
-			return
-		}
-
 		// See if the post even exists
-		if _, err := s.GetPostByID(id); err != nil {
+		if _, err := s.GetPostByID(postID); err != nil {
 			// Post not found case
 			if errors.Is(err, database.ErrPostNotFound) {
 				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
@@ -194,7 +163,58 @@ func DeletePostByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		if err := s.DeletePost(id); err != nil {
+		//TODO: Authorisation checks
+
+		if err := s.UpdatePost(request, postID); err != nil {
+			if errors.Is(err, database.ErrPostNotFound) {
+				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
+				return
+			}
+
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update post")
+			return
+		}
+
+		post, err := s.GetPostByID(postID)
+		if err != nil {
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified post")
+			return
+		}
+
+		c.JSON(http.StatusOK, post)
+	}
+}
+
+// DeletePostByID handles DELETE /posts/:id
+// Returns 400 for invalid ID, 404 for post not found
+func DeletePostByID(s *database.Store) func(*gin.Context) {
+	return func(c *gin.Context) {
+		postID, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			// Ex: /topics/abc
+			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
+			return
+		}
+
+		// See if the post even exists
+		if _, err := s.GetPostByID(postID); err != nil {
+			// Post not found case
+			if errors.Is(err, database.ErrPostNotFound) {
+				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
+				return
+			}
+
+			// All other server errors
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete post")
+			return
+		}
+
+		// TODO: Authorisation checks
+
+		if err := s.DeletePost(postID); err != nil {
 			if errors.Is(err, database.ErrPostNotFound) {
 				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
 				return
