@@ -5,7 +5,6 @@ import (
 	"log"
 
 	"net/http"
-	"strconv"
 
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/database"
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
@@ -16,10 +15,8 @@ import (
 // Returns 400 for non-integer id, 404 for topic not found
 func GetTopicPosts(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		topicID, err := strconv.Atoi(c.Param("id"))
+		topicID, err := parseID(c)
 		if err != nil {
-			// Ex: /topics/abc
-			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
 			return
 		}
 
@@ -54,10 +51,8 @@ func GetTopicPosts(s *database.Store) func(*gin.Context) {
 // Returns 400 for non-integer id, 404 for topic not found
 func GetPostByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		postID, err := strconv.Atoi(c.Param("id"))
+		postID, err := parseID(c)
 		if err != nil {
-			// Ex: /posts/abc
-			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
 			return
 		}
 
@@ -130,10 +125,8 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		var request models.UpdatePostRequest
 
-		postID, err := strconv.Atoi(c.Param("id"))
+		postID, err := parseID(c)
 		if err != nil {
-			// Ex: /posts/abc
-			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
 			return
 		}
 
@@ -191,10 +184,8 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 // Returns 400 for invalid ID, 404 for post not found
 func DeletePostByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		postID, err := strconv.Atoi(c.Param("id"))
+		postID, err := parseID(c)
 		if err != nil {
-			// Ex: /topics/abc
-			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
 			return
 		}
 

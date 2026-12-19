@@ -5,7 +5,6 @@ import (
 	"log"
 
 	"net/http"
-	"strconv"
 
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/database"
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
@@ -29,15 +28,13 @@ func GetTopics(s *database.Store) func(*gin.Context) {
 // Returns 400 for non-integer id, 404 for topic not found
 func GetTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		id, err := strconv.Atoi(c.Param("id"))
+		topicID, err := parseID(c)
 		if err != nil {
-			// Ex: /topics/abc
-			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
 			return
 		}
 
 		// Attempt to get the topic
-		topic, err := s.GetTopicByID(id)
+		topic, err := s.GetTopicByID(topicID)
 		if err != nil {
 			// Topic not found case
 			if errors.Is(err, database.ErrTopicNotFound) {
@@ -105,10 +102,8 @@ func PostNewTopic(s *database.Store) func(*gin.Context) {
 // Returns 400 for malformed JSON or invalid fields, 404 for topic not found
 func PatchTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		id, err := strconv.Atoi(c.Param("id"))
+		topicID, err := parseID(c)
 		if err != nil {
-			// Ex: /topics/abc
-			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
 			return
 		}
 
@@ -127,7 +122,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 		}
 
 		// See if the topic even exists
-		topic, err := s.GetTopicByID(id)
+		topic, err := s.GetTopicByID(topicID)
 		if err != nil {
 			// Topic not found case
 			if errors.Is(err, database.ErrTopicNotFound) {
@@ -143,7 +138,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 
 		// TODO: Authorisation checks
 
-		if err := s.UpdateTopicDescription(id, request.Description); err != nil {
+		if err := s.UpdateTopicDescription(topicID, request.Description); err != nil {
 			// Topic not found case
 			if errors.Is(err, database.ErrTopicNotFound) {
 				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
@@ -165,10 +160,8 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 // Returns 400 for invalid ID, 404 if not found, 409 if the topic has posts
 func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
-		id, err := strconv.Atoi(c.Param("id"))
+		id, err := parseID(c)
 		if err != nil {
-			// Ex: /topics/abc
-			respondError(c, http.StatusBadRequest, CodeInvalidID, "ID given is not a valid integer")
 			return
 		}
 
