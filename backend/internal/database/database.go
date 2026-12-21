@@ -31,6 +31,8 @@ func NewStore(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
+// checkRowsAffected checks an sql.Result to see if any rows affected
+// If not, return the respective error
 func checkRowsAffected(res sql.Result, errNotFound error) error {
 	rowsAffected, err := res.RowsAffected()
 	if err != nil {
