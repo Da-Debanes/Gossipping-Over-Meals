@@ -28,7 +28,7 @@ func main() {
 
 	// Actually check for the presence of the FRONTEND_URL
 	// Fatal if absent
-	var frontendURL string = os.Getenv("FRONTEND_URL")
+	frontendURL := os.Getenv("FRONTEND_URL")
 	if frontendURL == "" {
 		log.Fatal("frontend url cannot be accessed")
 	}
@@ -39,7 +39,7 @@ func main() {
 	// Set-up CORS to allow front-end to make the respective requests
 	router.Use(cors.New(cors.Config{
 		AllowOrigins: []string{frontendURL},
-		AllowMethods: []string{"DELETE", "GET", "PATCH", "POST", "PUSH"},
+		AllowMethods: []string{"DELETE", "GET", "PATCH", "POST", "PUT"},
 		AllowHeaders: []string{"Content-Type"},
 	}))
 	router.SetTrustedProxies(nil)
