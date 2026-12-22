@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import type { TopicPageData } from "../types.ts";
-import { useParams } from "react-router";
 
 export function TopicDetailsPage() {
   // Route: /topics/:id/:slug?
   const params = useParams();
 
-  const [topic, setTopic] = useState<TopicPageData | null>(null);
+  const [data, setData] = useState<TopicPageData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [err, setErr] = useState<Error | null>(null);
   const [notFound, setNotFound] = useState<boolean>(false);
@@ -24,7 +23,7 @@ export function TopicDetailsPage() {
         }
         return response.json();
       })
-      .then((data) => setTopic(data))
+      .then((data) => setData(data))
       .catch((e) => {
         console.error(e);
         setErr(e);
@@ -34,7 +33,7 @@ export function TopicDetailsPage() {
 
   let content: ReactNode;
   if (loading) {
-    content = <p>List of Topics loading...</p>;
+    content = <p>Topic loading...</p>;
   } else if (notFound) {
     content = (
       <>
@@ -44,26 +43,30 @@ export function TopicDetailsPage() {
         <Link to="/">Back to all topics</Link>
       </>
     );
-  } else if (err || topic === null) {
-    content = <p> Couldn't load topics. Please try again later. </p>;
+  } else if (err || data === null) {
+    content = <p> Couldn't load topic. Please try again later. </p>;
   } else {
+    let posts: ReactNode;
+    if (data.posts.length === 0) {
+      posts = <p>No reviews yet. Be the first to make one!</p>;
+    } else {
+      posts = data.posts.map((post) => (
+        <li key={post.id}>
+          <strong>{post.name}</strong>
+          <p>Created By: {post.creator_name}</p>
+          <p>Rating (Out of 5): {post.rating}</p>
+          <p>Area: {post.area}</p>
+          <p>Created on: {new Date(post.created_at).toLocaleDateString()}</p>
+        </li>
+      ));
+    }
+
     content = (
       <>
-        <h2> {topic.topic.name} </h2>
-        <h3> {topic.topic.description} </h3>
-        <ul>
-          {topic.posts.map((post) => (
-            <>
-              <strong>{post.name}</strong>
-              <p>Created By: {post.creator_name}</p>
-              <p>Rating (Out of 5): {post.rating}</p>
-              <p>Area: {post.area}</p>
-              <p>
-                Created on: {new Date(post.created_at).toLocaleDateString()}
-              </p>
-            </>
-          ))}
-        </ul>
+        <h2> {data.topic.name} </h2>
+        <h3> {data.topic.description} </h3>
+        <ul>{posts}</ul>
+        <Link to="/">Back to all topics</Link>
       </>
     );
   }

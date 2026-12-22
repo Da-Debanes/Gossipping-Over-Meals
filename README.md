@@ -7,6 +7,14 @@ A restaurant-review forum. Topics are cuisines or restaurant types, each post is
 
 ---
 
+## Who can do what
+- **Anyone, even without an account,** can browse topics, posts and comments.
+- **Logged-in users** can create topics, posts and comments. *(Login is planned; for now every change is made as the `Admin` user.)*
+- **Only the creator** of a topic, post or comment can edit or delete it, and this is checked by the backend. *(planned, with login)*
+- **Topics** can only have their description edited, never their name, and can only be deleted while they have no posts, so one user can't wipe out other people's reviews.
+
+---
+
 ## Setting up the backend
 
 ### Prerequisites
@@ -31,9 +39,12 @@ cp .env.example .env
 
 ```
 DATABASE_URL=postgres://<your-username>@localhost:5432/restaurant_forum?sslmode=disable
+FRONTEND_URL=http://localhost:5173
 ```
 
 With Postgres.app, `<your-username>` is your macOS username and no password is needed. If you are unsure of your details, run `\conninfo` inside `psql`.
+
+`FRONTEND_URL` is the address the frontend runs on. The backend only accepts browser requests from this address (see CORS in the decision log). The server won't start if either variable is missing.
 
 `.env` is git-ignored, so your credentials stay on your machine.
 
@@ -148,11 +159,36 @@ Every error response has the same shape, with a human-readable message and a fix
 
 ---
 
+## Setting up the frontend
+
+### Prerequisites
+- [Node.js](https://nodejs.org/) 20 or later (includes `npm`)
+- The backend running at `http://localhost:8000` (see above)
+
+### Install and run
+From the `frontend/` folder:
+
+```bash
+npm install
+npm run dev
+```
+
+Then open `http://localhost:5173`.
+
+### Pages
+
+| URL | Page |
+|---|---|
+| `/` | List of all topics |
+| `/topics/:id/:slug` | One topic and its posts, e.g. `/topics/1/italian`. The name part is optional and only there to make the URL readable |
+
+---
+
 ## Design decisions
 The reasoning behind the main technical choices is in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ---
 
 ## AI Usage
-- **Claude (Anthropic):** used for explaining concepts (web architecture, Go, PostgreSQL), discussing design trade-offs, and reviewing code I wrote. All code in this repository was written by me.
-- This README was drafted with Claude's help, based on design decisions I made during development
+- **Claude (Anthropic):** used for explaining concepts (web architecture, Go, PostgreSQL, React and TypeScript), discussing design trade-offs, and reviewing code I wrote. All code in this repository was written by me.
+- Claude also helped draft this README and `docs/DECISIONS.md`, based on design decisions I made during development, and suggested the curl commands I used to test the API by hand.

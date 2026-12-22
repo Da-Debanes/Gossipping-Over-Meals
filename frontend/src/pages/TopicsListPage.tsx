@@ -32,14 +32,18 @@ export function TopicsListPage() {
   } else if (topics.length === 0) {
     content = <p> No topics yet. Be the first to make one! </p>;
   } else {
-    content = topics.map((t) => (
-      <>
-        <Link to={topicURL(t)}>
-          <strong> {t.name} </strong>
-        </Link>
-        <p> {t.description} </p>
-      </>
-    ));
+    content = (
+      <ul>
+        {topics.map((t) => (
+          <li key={t.id}>
+            <Link to={topicURL(t)}>
+              <strong> {t.name} </strong>
+            </Link>
+            <p> {t.description} </p>
+          </li>
+        ))}
+      </ul>
+    );
   }
 
   return (

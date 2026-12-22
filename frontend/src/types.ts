@@ -13,7 +13,7 @@ export type PostSummary = {
   created_by: number;
   creator_name: string;
   created_at: string;
-  area: string | null;
+  area: string;
   rating: number;
 };
 
