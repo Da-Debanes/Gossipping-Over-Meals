@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Topic } from "../types.ts";
 import { topicURL } from "../urls.ts";
+import { apiFetch } from "../api.ts";
 
 export function TopicsListPage() {
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -9,13 +10,7 @@ export function TopicsListPage() {
   const [err, setErr] = useState<Error | null>(null);
 
   useEffect(() => {
-    fetch("http://localhost:8000/topics")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("response not ok " + response.status);
-        }
-        return response.json();
-      })
+    apiFetch<Topic[]>("/topics")
       .then((data) => setTopics(data))
       .catch((e) => {
         console.error(e);

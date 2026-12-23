@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { PostPageData } from "../types.ts";
+import { APIError, apiFetch } from "../api.ts";
 
 export function PostDetailsPage() {
   // Route: /posts/:id
@@ -9,20 +10,9 @@ export function PostDetailsPage() {
   const [data, setData] = useState<PostPageData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [err, setErr] = useState<Error | null>(null);
-  const [notFound, setNotFound] = useState<boolean>(false);
 
   useEffect(() => {
-    fetch(`http://localhost:8000/posts/${params.id}/comments`)
-      .then((response) => {
-        if (response.status === 404 || response.status === 400) {
-          setNotFound(true);
-          throw new Error();
-        }
-        if (!response.ok) {
-          throw new Error("response not ok " + response.status);
-        }
-        return response.json();
-      })
+    apiFetch<PostPageData>(`/posts/${params.id}/comments`)
       .then((data) => setData(data))
       .catch((e) => {
         console.error(e);
@@ -35,7 +25,10 @@ export function PostDetailsPage() {
 
   if (loading) {
     content = <p>Post loading...</p>;
-  } else if (notFound) {
+  } else if (
+    err instanceof APIError &&
+    (err.code === "POST_NOT_FOUND" || err.code === "INVALID_ID")
+  ) {
     content = (
       <>
         <p>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { TopicPageData } from "../types.ts";
+import { APIError, apiFetch } from "../api.ts";
 
 export function TopicDetailsPage() {
   // Route: /topics/:id/:slug?
@@ -9,20 +10,9 @@ export function TopicDetailsPage() {
   const [data, setData] = useState<TopicPageData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [err, setErr] = useState<Error | null>(null);
-  const [notFound, setNotFound] = useState<boolean>(false);
 
   useEffect(() => {
-    fetch(`http://localhost:8000/topics/${params.id}/posts`)
-      .then((response) => {
-        if (response.status === 404 || response.status === 400) {
-          setNotFound(true);
-          throw new Error();
-        }
-        if (!response.ok) {
-          throw new Error("response not ok " + response.status);
-        }
-        return response.json();
-      })
+    apiFetch<TopicPageData>(`/topics/${params.id}/posts`)
       .then((data) => setData(data))
       .catch((e) => {
         console.error(e);
@@ -34,7 +24,10 @@ export function TopicDetailsPage() {
   let content: ReactNode;
   if (loading) {
     content = <p>Topic loading...</p>;
-  } else if (notFound) {
+  } else if (
+    err instanceof APIError &&
+    (err.code === "TOPIC_NOT_FOUND" || err.code === "INVALID_ID")
+  ) {
     content = (
       <>
         <p>
@@ -55,7 +48,6 @@ export function TopicDetailsPage() {
           {data.posts.map((post) => (
             <li key={post.id}>
               <Link to={`/posts/${post.id}`}>
-                {" "}
                 <strong>{post.name}</strong>
               </Link>
               <p>Created By: {post.creator_name}</p>
@@ -69,7 +61,6 @@ export function TopicDetailsPage() {
         </ul>
       );
     }
-
     content = (
       <>
         <h2> {data.topic.name} </h2>
