@@ -16,5 +16,5 @@ INSERT INTO posts (topic_id, created_by, restaurant_name, rating, review) VALUES
 
 INSERT INTO comments(post_id, created_by, content) VALUES
     (1, 1, 'Prices are exteremely reasonable at around $7 for the arrabiata (after tax) and around $8-9 for the burrata pasta.'),
-    (1, 1, ' They do have a tendency to undercook the pasta so its always good to ask them to overcook is (2-3x overcooked).')
+    (1, 1, 'They do have a tendency to undercook the pasta so its always good to ask them to overcook is (2-3x overcooked).')
     ON CONFLICT DO NOTHING;

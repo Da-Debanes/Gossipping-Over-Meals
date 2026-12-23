@@ -1,6 +1,6 @@
 # Architecture Decision Record
 
-_As of 23/12/2026_
+_As of 23/12/2026 (after comments)_
 Includes both decisions implemented and soon to be implemented (marked _planned_).
 
 ### Tech stack
@@ -54,7 +54,8 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 - **Ratings are whole numbers from 1 to 5:** checked in `Validate()` for a clear error message, and by a `CHECK` constraint in the database as a safety net.
 - **created_at and updated_at timestamps:** support showing post times and marking edited content. PostgreSQL sets `created_at` itself, and clients can't send it, so post dates can't be faked. `updated_at` stays NULL until a post is first edited, so NULL means "never edited". Both use the database's `now()` rather than Go's clock, so the two times can always be compared safely.
 - **Passwords stored only as bcrypt hashes:** plain-text passwords are never stored or logged, as the assignment requires. _(planned)_
-- **Index on comments.post_id:** loading a post's comments is the most frequent query, and an index makes it fast as the table grows. _(planned)_
+- **Indexes on the foreign keys that pages look up by:** loading a post's comments (`comments.post_id`) is the most frequent query, and opening a topic lists its posts (`posts.topic_id`). PostgreSQL indexes primary keys automatically but not foreign keys, so these two are added in `schema.sql`. Without them, every lookup reads the whole table.
+- **Comments are required and capped at 2,000 characters:** a comment is a reply, not a review, so it gets a smaller limit than a post's review. Content is trimmed before checking, so a comment of only spaces is rejected, and the column has no default, so the database refuses an empty comment too.
 
 ### Error handling
 
@@ -87,13 +88,14 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 - **Create and update return the full resource:** POST returns 201 Created and PATCH and PUT return 200 OK, all with the complete topic or post as saved. The frontend can update the screen immediately without a second request, and always displays what the server actually stored (e.g. trimmed text and the joined creator name), not its own copy. For each resource, fetching one, creating and updating all return the same shape.
 - **No server-side redirects:** the backend only returns data, and the frontend decides where to navigate afterwards (e.g. to the new topic's page, using the ID in the response). Redirects are avoided since this is a JSON API rather than a server-rendered site.
 - **`GET /topics/:id/posts` returns the topic and its posts together:** the topic page needs both, so the frontend only makes one request. Loading the topic first also separates a missing topic (404) from a topic with no posts yet (200 with an empty list).
-- **Posts are created at `POST /posts`, with the topic ID in the body:** the topic is treated as one of the post's fields and is validated alongside the others.
+- **Posts are created at `POST /posts`, with the topic ID in the body:** the topic is treated as one of the post's fields and is validated alongside the others. Comments follow the same pattern: `POST /comments` with the post ID in the body, and `GET /posts/:id/comments` returns the post and its comments together, just like the topic page.
+- **PATCH for editing comments:** like a topic's description, a comment's content is its only editable field, so an edit only ever changes that one field.
 - **PATCH rather than PUT for editing topics:** only the description changes while the name and creator stay untouched, which is a partial update of the topic. PUT would mean replacing the whole topic.
 - **PUT rather than PATCH for editing posts:** the edit form will be prefilled with the post's current values and send every editable field, so each update is a full replacement. This avoids having to tell "field not sent" apart from "field cleared", which a partial update would need pointers for. The trade-off is that a client leaving out an optional field clears it. A missing rating is rejected by `Validate()`.
 - **PATCH on a missing ID returns 404 rather than creating a topic:** clients can't choose IDs (PostgreSQL generates them), a description alone isn't a complete topic, and silently creating something at a mistyped ID would hide mistakes.
-- **DELETE returns 204 No Content:** once a topic or post is deleted there is nothing left to return, so the response has no body.
-- **Fetch first, then update or delete:** PATCH, PUT and DELETE first load the topic or post (404 if missing), then make the change. This order leaves a clear slot for the ownership check (403) once authentication exists. The Store also checks that the UPDATE or DELETE affected a row, as a safety net if it was deleted in between.
-- **Deleting a post removes it completely for now:** once comments exist, deleting a post could instead keep the comments and show the review and author as [deleted], like Reddit, since other people wrote those comments. If time runs short, comments will be deleted along with their post. _(planned)_
+- **DELETE returns 204 No Content:** once a topic, post or comment is deleted there is nothing left to return, so the response has no body.
+- **Fetch first, then update or delete:** PATCH, PUT and DELETE first load the topic, post or comment (404 if missing), then make the change. This order leaves a clear slot for the ownership check (403) once authentication exists. The Store also checks that the UPDATE or DELETE affected a row, as a safety net if it was deleted in between.
+- **Deleting a post deletes its comments too, for now:** comments point to their post with `ON DELETE CASCADE`, so the database removes them in the same step. Unlike topics, a post is a single review, so less is lost. A later improvement could keep the comments and show the post's review and author as [deleted], like Reddit, since other people wrote those comments. _(planned)_
 
 ### Permissions
 

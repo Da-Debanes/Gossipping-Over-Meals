@@ -33,11 +33,15 @@ CREATE TABLE posts (
     updated_at TIMESTAMPTZ
 );
 
+CREATE INDEX posts_topic_id_idx ON posts (topic_id);
+
 CREATE TABLE comments (
     comment_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     post_id BIGINT NOT NULL REFERENCES posts(post_id) ON DELETE CASCADE,
     created_by BIGINT NOT NULL REFERENCES users(user_id),
-    content varchar(2000) NOT NULL DEFAULT '', -- Keep in sync with MaxCommentLength in models/comment.go
+    content varchar(2000) NOT NULL DEFAULT, -- Keep in sync with MaxCommentLength in models/comment.go
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ
 );
+
+CREATE INDEX comments_post_id_idx ON comments (post_id);

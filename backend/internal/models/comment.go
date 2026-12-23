@@ -8,8 +8,11 @@ import (
 	"unicode/utf8"
 )
 
+// Holds the maximum allowable lengths for these fields
+// Check with schema.sql to ensure they align
 const MaxCommentLength = 2000
 
+// Comment holds the details for each individual comment
 type Comment struct {
 	ID          int        `json:"id"`
 	Post        int        `json:"post"`
@@ -20,21 +23,26 @@ type Comment struct {
 	UpdatedAt   *time.Time `json:"updated_at"`
 }
 
-type CreateCommentRequest struct {
-	Post    int    `json:"post"`
-	Content string `json:"content"`
-}
-
-type UpdateCommentRequest struct {
-	Content string `json:"content"`
-}
-
+// PostPage contains the json of all the information for a given Post
 type PostPage struct {
 	Post     Post      `json:"post"`
 	Comments []Comment `json:"comments"`
 }
 
-func (c CreateCommentRequest) Validate() error {
+// CreateCommentRequest accepts the fields needed to create a new comment
+type CreateCommentRequest struct {
+	Post    int    `json:"post"`
+	Content string `json:"content"`
+}
+
+// UpdateCommentRequest accepts the field needed to modify a comment
+type UpdateCommentRequest struct {
+	Content string `json:"content"`
+}
+
+// Validate returns error which specifies which validation check failed for CreateCommentRequest
+// For string fields any spaces are also trimmed
+func (c *CreateCommentRequest) Validate() error {
 	c.Content = strings.TrimSpace(c.Content)
 
 	if c.Content == "" {
@@ -48,7 +56,9 @@ func (c CreateCommentRequest) Validate() error {
 	return nil
 }
 
-func (c UpdateCommentRequest) Validate() error {
+// Validate returns error which specifies which validation check failed for UpdateCommentRequest
+// For string fields any spaces are also trimmed
+func (c *UpdateCommentRequest) Validate() error {
 	c.Content = strings.TrimSpace(c.Content)
 
 	if c.Content == "" {

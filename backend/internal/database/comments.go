@@ -11,7 +11,7 @@ import (
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
 )
 
-// GetAllComments returns every comment with post_id as specified posttID
+// GetAllComments returns every comment with post_id as specified postID
 // i.e. All comments of that particular post
 func (s *Store) GetAllComments(postID int) ([]models.Comment, error) {
 	comments := []models.Comment{}
@@ -118,7 +118,8 @@ func (s *Store) AddNewComment(m models.CreateCommentRequest, userID int) (int, e
 // UpdateComment replaces the content of the comment at commentID
 func (s *Store) UpdateComment(commentID int, content string) error {
 	query := `UPDATE comments
-				SET content = $1
+				SET content = $1,
+					updated_at = now()
 				WHERE comment_id = $2`
 
 	res, err := s.db.Exec(query, content, commentID)
@@ -129,7 +130,7 @@ func (s *Store) UpdateComment(commentID int, content string) error {
 	return checkRowsAffected(res, ErrCommentNotFound)
 }
 
-// DeletePost deletes a post of given commentID from database
+// DeleteComment deletes a post of given commentID from database
 func (s *Store) DeleteComment(commentID int) error {
 	query := `DELETE FROM comments WHERE comment_id = $1`
 

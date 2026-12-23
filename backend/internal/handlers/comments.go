@@ -35,11 +35,11 @@ func GetPostComments(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		//Attempt to get the posts
+		//Attempt to get the comments
 		comments, err := s.GetAllComments(postID)
 		if err != nil {
 			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Failed to load posts for specified topic")
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Failed to load comments for specified post")
 			return
 		}
 
@@ -47,7 +47,7 @@ func GetPostComments(s *database.Store) func(*gin.Context) {
 	}
 }
 
-// PostNewComment handles POST /comments by saving a new post in DB
+// PostNewComment handles POST /comments by saving a new comment in DB
 // Returns 400 for malformed JSON or invalid fields
 func PostNewComment(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
@@ -91,7 +91,7 @@ func PostNewComment(s *database.Store) func(*gin.Context) {
 	}
 }
 
-// PatchCommentByID handles PATCH /comments/:id by replacing the description of comment at id
+// PatchCommentByID handles PATCH /comments/:id by replacing the content of comment at id
 // Returns 400 for malformed JSON or invalid fields, 404 for comment not found
 func PatchCommentByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
@@ -117,7 +117,7 @@ func PatchCommentByID(s *database.Store) func(*gin.Context) {
 		// See if the comment even exists
 		comment, err := s.GetCommentByID(commentID)
 		if err != nil {
-			// Topic not found case
+			// Comment not found case
 			if errors.Is(err, database.ErrCommentNotFound) {
 				respondError(c, http.StatusNotFound, CodeCommentNotFound, "Comment not found")
 				return
@@ -168,7 +168,7 @@ func DeleteCommentByID(s *database.Store) func(*gin.Context) {
 
 			// All other server errors
 			log.Println(err)
-			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete post")
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete comment")
 			return
 		}
 
