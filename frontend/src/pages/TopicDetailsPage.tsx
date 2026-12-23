@@ -54,7 +54,10 @@ export function TopicDetailsPage() {
         <ul>
           {data.posts.map((post) => (
             <li key={post.id}>
-              <strong>{post.name}</strong>
+              <Link to={`/posts/${post.id}`}>
+                {" "}
+                <strong>{post.name}</strong>
+              </Link>
               <p>Created By: {post.creator_name}</p>
               <p>Rating (Out of 5): {post.rating}</p>
               {post.area && <p>Area: {post.area}</p>}
