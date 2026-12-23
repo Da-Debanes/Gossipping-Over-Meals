@@ -144,7 +144,20 @@ func PatchCommentByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		comment.Content = request.Content
+		// Refresh the comment to be used
+		comment, err = s.GetCommentByID(commentID)
+		if err != nil {
+			// Comment not found case
+			if errors.Is(err, database.ErrCommentNotFound) {
+				respondError(c, http.StatusNotFound, CodeCommentNotFound, "Comment not found")
+				return
+			}
+
+			// All other server errors
+			log.Println(err)
+			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified comment")
+			return
+		}
 		c.JSON(http.StatusOK, comment)
 	}
 }

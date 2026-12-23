@@ -47,29 +47,31 @@ export function PostDetailsPage() {
   } else if (err || data === null) {
     content = <p> Couldn't load post. Please try again later. </p>;
   } else {
-    let post = (
+    const post = (
       <div>
         <h2>{data.post.name}</h2>
         <p>Rating (Out of 5): {data.post.rating}</p>
         {data.post.area && <p>Area: {data.post.area}</p>}
         {data.post.maps_link && (
           <p>
-            Map:{" "}
             <a
               href={data.post.maps_link}
               target="_blank"
               rel="noopener noreferrer"
-            />
+            >
+              Open in Google Maps
+            </a>
           </p>
         )}
         {data.post.menu_link && (
           <p>
-            Menu:{" "}
             <a
               href={data.post.menu_link}
               target="_blank"
               rel="noopener noreferrer"
-            />
+            >
+              Show Menu
+            </a>
           </p>
         )}
         <p>{data.post.review}</p>
