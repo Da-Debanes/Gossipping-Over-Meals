@@ -11,9 +11,9 @@ import (
 	"github.com/Da-Debanes/Gossipping-Over-Meals/backend/internal/models"
 )
 
-// GetAllPosts returns every topic with id as its topic_id
+// GetAllPosts returns every topic with id as its topicID
 // i.e. All posts of that particular topic
-func (s *Store) GetAllPosts(id int) ([]models.PostSimple, error) {
+func (s *Store) GetAllPosts(topicID int) ([]models.PostSimple, error) {
 	posts := []models.PostSimple{}
 	query := `SELECT 
 				post_id, 
@@ -30,7 +30,7 @@ func (s *Store) GetAllPosts(id int) ([]models.PostSimple, error) {
 			WHERE topic_id = $1
 			ORDER BY created_at`
 
-	rows, err := s.db.Query(query, id)
+	rows, err := s.db.Query(query, topicID)
 	if err != nil {
 		return nil, fmt.Errorf("obtain query: %w", err)
 	}
@@ -56,11 +56,11 @@ func (s *Store) GetAllPosts(id int) ([]models.PostSimple, error) {
 	return posts, nil
 }
 
-// ErrPostNotFound returned when there is no post at given ID
+// ErrPostNotFound returned when there is no post at given postID
 var ErrPostNotFound = errors.New("no such post exists")
 
-// GetPostByID returns the respective Post for a given ID
-func (s *Store) GetPostByID(id int) (models.Post, error) {
+// GetPostByID returns the respective Post for a given postID
+func (s *Store) GetPostByID(postID int) (models.Post, error) {
 	query := `SELECT 
 				post_id,
 				topic_id, 
@@ -79,7 +79,7 @@ func (s *Store) GetPostByID(id int) (models.Post, error) {
 				ON created_by = user_id
 			WHERE post_id = $1`
 
-	row := s.db.QueryRow(query, id)
+	row := s.db.QueryRow(query, postID)
 
 	var p models.Post
 
@@ -87,7 +87,7 @@ func (s *Store) GetPostByID(id int) (models.Post, error) {
 		&p.Rating, &p.Review, &p.Area, &p.MapLink, &p.MenuLink, &p.UpdatedAt)
 
 	if err != nil {
-		// Isolate case where no match for ID
+		// Isolate case where no match for postID
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.Post{}, ErrPostNotFound
 		}
@@ -99,15 +99,15 @@ func (s *Store) GetPostByID(id int) (models.Post, error) {
 	return p, nil
 }
 
-// AddNewPost returns the ID of the new post formed from the values of m
-func (s *Store) AddNewPost(m models.CreatePostRequest, user_id int) (int, error) {
+// AddNewPost returns the postID of the new post formed from the values of m
+func (s *Store) AddNewPost(m models.CreatePostRequest, userID int) (int, error) {
 	query := `INSERT INTO posts
 				(topic_id, created_by, restaurant_name, rating,
 				review, area, maps_link, menu_link)
 				VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 				RETURNING post_id`
 
-	postRow := s.db.QueryRow(query, m.Topic, user_id, m.Name, m.Rating,
+	postRow := s.db.QueryRow(query, m.Topic, userID, m.Name, m.Rating,
 		m.Review, m.Area, m.MapLink, m.MenuLink)
 
 	var postID int
@@ -125,7 +125,7 @@ func (s *Store) AddNewPost(m models.CreatePostRequest, user_id int) (int, error)
 }
 
 // UpdatePost saves the updated details and time updated of a given post
-func (s *Store) UpdatePost(m models.UpdatePostRequest, post_id int) error {
+func (s *Store) UpdatePost(m models.UpdatePostRequest, postID int) error {
 	query := `UPDATE posts
 				SET rating = $1,
 					review = $2,
@@ -136,7 +136,7 @@ func (s *Store) UpdatePost(m models.UpdatePostRequest, post_id int) error {
 				WHERE post_id = $6`
 
 	res, err := s.db.Exec(query, m.Rating, m.Review, m.Area,
-		m.MapLink, m.MenuLink, post_id)
+		m.MapLink, m.MenuLink, postID)
 	if err != nil {
 		return fmt.Errorf("update post fields: %w", err)
 	}
@@ -145,11 +145,11 @@ func (s *Store) UpdatePost(m models.UpdatePostRequest, post_id int) error {
 	return checkRowsAffected(res, ErrPostNotFound)
 }
 
-// DeletePost deletes a post of given id from database
-func (s *Store) DeletePost(id int) error {
+// DeletePost deletes a post of given postID from database
+func (s *Store) DeletePost(postID int) error {
 	query := `DELETE FROM posts WHERE post_id = $1`
 
-	res, err := s.db.Exec(query, id)
+	res, err := s.db.Exec(query, postID)
 
 	if err != nil {
 		return fmt.Errorf("delete post: %w", err)

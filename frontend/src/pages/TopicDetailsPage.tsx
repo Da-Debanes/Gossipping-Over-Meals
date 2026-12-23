@@ -50,22 +50,28 @@ export function TopicDetailsPage() {
     if (data.posts.length === 0) {
       posts = <p>No reviews yet. Be the first to make one!</p>;
     } else {
-      posts = data.posts.map((post) => (
-        <li key={post.id}>
-          <strong>{post.name}</strong>
-          <p>Created By: {post.creator_name}</p>
-          <p>Rating (Out of 5): {post.rating}</p>
-          <p>Area: {post.area}</p>
-          <p>Created on: {new Date(post.created_at).toLocaleDateString()}</p>
-        </li>
-      ));
+      posts = (
+        <ul>
+          {data.posts.map((post) => (
+            <li key={post.id}>
+              <strong>{post.name}</strong>
+              <p>Created By: {post.creator_name}</p>
+              <p>Rating (Out of 5): {post.rating}</p>
+              {post.area && <p>Area: {post.area}</p>}
+              <p>
+                Created on: {new Date(post.created_at).toLocaleDateString()}
+              </p>
+            </li>
+          ))}
+        </ul>
+      );
     }
 
     content = (
       <>
         <h2> {data.topic.name} </h2>
         <h3> {data.topic.description} </h3>
-        <ul>{posts}</ul>
+        {posts}
         <Link to="/">Back to all topics</Link>
       </>
     );

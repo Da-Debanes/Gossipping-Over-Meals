@@ -20,4 +20,9 @@ func SetupRoutes(router *gin.Engine, s *database.Store) {
 	router.POST("/posts", handlers.PostNewPost(s))
 	router.DELETE("/posts/:id", handlers.DeletePostByID(s))
 	router.PUT("/posts/:id", handlers.PutPostByID(s))
+
+	router.GET("/posts/:id/comments", handlers.GetPostComments(s))
+	router.POST("/comments", handlers.PostNewComment(s))
+	router.PATCH("/comments/:id", handlers.PatchCommentByID(s))
+	router.DELETE("/comments/:id", handlers.DeleteCommentByID(s))
 }

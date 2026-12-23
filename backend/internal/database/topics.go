@@ -52,11 +52,11 @@ func (s *Store) GetAllTopics() ([]models.Topic, error) {
 	return topics, nil
 }
 
-// ErrTopicNotFound returned when there is no topic at a given ID
+// ErrTopicNotFound returned when there is no topic at a given topicID
 var ErrTopicNotFound = errors.New("no such topic exists")
 
-// GetTopicByID returns the respective Topic for a given ID
-func (s *Store) GetTopicByID(id int) (models.Topic, error) {
+// GetTopicByID returns the respective Topic for a given topicID
+func (s *Store) GetTopicByID(topicID int) (models.Topic, error) {
 	query := `SELECT 
 				topic_id, 
 				name, 
@@ -68,13 +68,13 @@ func (s *Store) GetTopicByID(id int) (models.Topic, error) {
 				ON created_by = user_id
 			WHERE topic_id = $1`
 
-	row := s.db.QueryRow(query, id)
+	row := s.db.QueryRow(query, topicID)
 
 	var t models.Topic
 
 	err := row.Scan(&t.ID, &t.Name, &t.Description, &t.CreatedBy, &t.CreatorName)
 	if err != nil {
-		// Isolate case where no match for ID
+		// Isolate case where no match for topicID
 		if errors.Is(err, sql.ErrNoRows) {
 			return models.Topic{}, ErrTopicNotFound
 		}
@@ -89,14 +89,14 @@ func (s *Store) GetTopicByID(id int) (models.Topic, error) {
 // ErrDuplicateTopic returned when there is conflict with a pre-existing topic name
 var ErrDuplicateTopic = errors.New("topic already exists")
 
-// AddNewTopic returns the ID of the new topic formed from the values of m
-func (s *Store) AddNewTopic(m models.CreateTopicRequest, id int) (int, error) {
+// AddNewTopic returns the topicID of the new topic formed from the values of m
+func (s *Store) AddNewTopic(m models.CreateTopicRequest, userID int) (int, error) {
 	query := `INSERT INTO topics
 				(name, description, created_by)
 				VALUES ($1,$2,$3)
 				RETURNING topic_id`
 
-	topicRow := s.db.QueryRow(query, m.Name, m.Description, id)
+	topicRow := s.db.QueryRow(query, m.Name, m.Description, userID)
 
 	var topicID int
 	if err := topicRow.Scan(&topicID); err != nil {
@@ -112,13 +112,13 @@ func (s *Store) AddNewTopic(m models.CreateTopicRequest, id int) (int, error) {
 	return topicID, nil
 }
 
-// UpdateTopicDescription replaces the description of the topic at id
-func (s *Store) UpdateTopicDescription(id int, desc string) error {
+// UpdateTopicDescription replaces the description of the topic at topicID
+func (s *Store) UpdateTopicDescription(topicID int, desc string) error {
 	query := `UPDATE topics
 				SET description = $1
 				WHERE topic_id = $2`
 
-	res, err := s.db.Exec(query, desc, id)
+	res, err := s.db.Exec(query, desc, topicID)
 	if err != nil {
 		return fmt.Errorf("update topic description: %w", err)
 	}
@@ -130,10 +130,10 @@ func (s *Store) UpdateTopicDescription(id int, desc string) error {
 var ErrTopicNotEmpty = errors.New("topic not empty")
 
 // DeleteEmptyTopic deletes a topic only if it is empty, otherwise return error
-func (s *Store) DeleteEmptyTopic(id int) error {
+func (s *Store) DeleteEmptyTopic(topicID int) error {
 	query := `DELETE FROM topics WHERE topic_id = $1`
 
-	res, err := s.db.Exec(query, id)
+	res, err := s.db.Exec(query, topicID)
 	if err != nil {
 		var pgErr *pgconn.PgError
 
