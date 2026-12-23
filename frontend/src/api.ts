@@ -38,11 +38,10 @@ export function useFetch<T>(path: string) {
   const [loading, setLoading] = useState<boolean>(true);
   const [err, setErr] = useState<Error | null>(null);
 
-  setData(null);
-  setLoading(true);
-  setErr(null);
-
   useEffect(() => {
+    setData(null);
+    setLoading(true);
+    setErr(null);
     apiFetch<T>(path)
       .then((data) => setData(data))
       .catch((e) => {
