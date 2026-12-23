@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 export class APIError extends Error {
   readonly status: number;
   readonly code: string;
@@ -7,7 +9,7 @@ export class APIError extends Error {
     this.status = status;
     this.code = code;
 
-    this.name = "API Error";
+    this.name = "APIError";
   }
 }
 
@@ -29,4 +31,22 @@ export async function apiFetch<T>(path: string): Promise<T> {
     body?.code ?? "UNKNOWN",
     body?.error ?? "Something went wrong",
   );
+}
+
+export function useFetch<T>(path: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [err, setErr] = useState<Error | null>(null);
+
+  useEffect(() => {
+    apiFetch<T>(path)
+      .then((data) => setData(data))
+      .catch((e) => {
+        console.error(e);
+        setErr(e);
+      })
+      .finally(() => setLoading(false));
+  }, [path]);
+
+  return { data, loading, err };
 }

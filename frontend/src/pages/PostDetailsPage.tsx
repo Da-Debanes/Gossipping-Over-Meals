@@ -1,25 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { PostPageData } from "../types.ts";
-import { APIError, apiFetch } from "../api.ts";
+import { APIError, useFetch } from "../api.ts";
 
 export function PostDetailsPage() {
   // Route: /posts/:id
   const params = useParams();
 
-  const [data, setData] = useState<PostPageData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [err, setErr] = useState<Error | null>(null);
-
-  useEffect(() => {
-    apiFetch<PostPageData>(`/posts/${params.id}/comments`)
-      .then((data) => setData(data))
-      .catch((e) => {
-        console.error(e);
-        setErr(e);
-      })
-      .finally(() => setLoading(false));
-  }, [params.id]);
+  const { data, loading, err } = useFetch<PostPageData>(
+    `/posts/${params.id}/comments`,
+  );
 
   let content: ReactNode;
 

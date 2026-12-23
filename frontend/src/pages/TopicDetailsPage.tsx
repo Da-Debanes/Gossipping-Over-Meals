@@ -1,25 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { TopicPageData } from "../types.ts";
-import { APIError, apiFetch } from "../api.ts";
+import { APIError, useFetch } from "../api.ts";
 
 export function TopicDetailsPage() {
   // Route: /topics/:id/:slug?
   const params = useParams();
 
-  const [data, setData] = useState<TopicPageData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [err, setErr] = useState<Error | null>(null);
-
-  useEffect(() => {
-    apiFetch<TopicPageData>(`/topics/${params.id}/posts`)
-      .then((data) => setData(data))
-      .catch((e) => {
-        console.error(e);
-        setErr(e);
-      })
-      .finally(() => setLoading(false));
-  }, [params.id]);
+  const { data, loading, err } = useFetch<TopicPageData>(
+    `/topics/${params.id}/posts`,
+  );
 
   let content: ReactNode;
   if (loading) {
