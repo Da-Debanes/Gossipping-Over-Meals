@@ -1,5 +1,10 @@
 import type { Topic } from "./types.ts";
 
+/**
+ * Builds the topic urls to be readable
+ * @param topic
+ * @returns
+ */
 export function topicURL(topic: Topic): string {
   const slug = topic.name
     .toLowerCase()

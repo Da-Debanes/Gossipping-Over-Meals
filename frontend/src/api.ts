@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 
+/**
+ * An error from the backend, carrying its status, code and message
+ */
 export class APIError extends Error {
   readonly status: number;
   readonly code: string;
@@ -17,6 +20,13 @@ const BASE_URL = "http://localhost:8000";
 
 export type ErrorBody = { error: string; code: string };
 
+/**
+ * Fetch from path and saves the parsed JSON as T
+ * Throw API error if serverside error, otherwise throw its own error
+ *
+ * @param path
+ * @returns
+ */
 export async function apiFetch<T>(path: string): Promise<T> {
   const response = await fetch(BASE_URL + path);
   if (response.ok) {
@@ -33,6 +43,12 @@ export async function apiFetch<T>(path: string): Promise<T> {
   );
 }
 
+/**
+ * Fetches a path when the page loads, and changes
+ * Returns data, loading and err, and resets all during each new fetch
+ * @param path
+ * @returns
+ */
 export function useFetch<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -42,6 +58,7 @@ export function useFetch<T>(path: string) {
     setData(null);
     setLoading(true);
     setErr(null);
+
     apiFetch<T>(path)
       .then((data) => setData(data))
       .catch((e) => {

@@ -2,6 +2,20 @@ import { type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { TopicPageData } from "../types.ts";
 import { APIError, useFetch } from "../api.ts";
+import {
+  Alert,
+  Button,
+  Card,
+  CardActionArea,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Container,
+  Divider,
+  Rating,
+  Stack,
+  Typography,
+} from "@mui/material";
 
 export function TopicDetailsPage() {
   // Route: /topics/:id/:slug?
@@ -12,59 +26,75 @@ export function TopicDetailsPage() {
   );
 
   let content: ReactNode;
+
+  let backToTopics = (
+    <Button component={Link} to="/" variant="text">
+      Back to all topics
+    </Button>
+  );
+
   if (loading) {
-    content = <p>Topic loading...</p>;
+    content = <CircularProgress />;
   } else if (
     err instanceof APIError &&
     (err.code === "TOPIC_NOT_FOUND" || err.code === "INVALID_ID")
   ) {
     content = (
       <>
-        <p>
-          <strong>This topic does not exist</strong>
-        </p>
-        <Link to="/">Back to all topics</Link>
+        <Alert severity="error">This topic does not exist.</Alert>
+        {backToTopics}
       </>
     );
   } else if (err || data === null) {
-    content = <p> Couldn't load topic. Please try again later. </p>;
+    content = (
+      <Alert severity="error">
+        Couldn't load topics. Please try again later.
+      </Alert>
+    );
   } else {
     let posts: ReactNode;
     if (data.posts.length === 0) {
-      posts = <p>No reviews yet. Be the first to make one!</p>;
+      posts = (
+        <Alert severity="info">No reviews yet. Be the first to make one!</Alert>
+      );
     } else {
       posts = (
-        <ul>
+        <Stack spacing={2}>
           {data.posts.map((post) => (
-            <li key={post.id}>
-              <Link to={`/posts/${post.id}`}>
-                <strong>{post.name}</strong>
-              </Link>
-              <p>Created By: {post.creator_name}</p>
-              <p>Rating (Out of 5): {post.rating}</p>
-              {post.area && <p>Area: {post.area}</p>}
-              <p>
-                Created on: {new Date(post.created_at).toLocaleDateString()}
-              </p>
-            </li>
+            <Card key={post.id}>
+              <CardActionArea component={Link} to={`/posts/${post.id}`}>
+                <CardContent>
+                  <strong>{post.name}</strong>
+                  <Typography variant="body2">
+                    By: {post.creator_name}
+                  </Typography>
+                  <Rating readOnly value={post.rating} />
+                  {post.area && <Chip label={post.area} />}
+                  <Typography variant="body2">
+                    Created on: {new Date(post.created_at).toLocaleDateString()}
+                  </Typography>
+                </CardContent>
+              </CardActionArea>
+            </Card>
           ))}
-        </ul>
+        </Stack>
       );
     }
     content = (
       <>
-        <h2> {data.topic.name} </h2>
-        <h3> {data.topic.description} </h3>
+        <Typography variant="h3"> {data.topic.name} </Typography>
+        <Typography variant="h4"> {data.topic.description} </Typography>
+        <Divider />
         {posts}
-        <Link to="/">Back to all topics</Link>
+        {backToTopics}
       </>
     );
   }
 
   return (
-    <>
-      <h1>Gossipping Over Meals</h1>
+    <Container>
+      <Typography variant="h2">Gossipping Over Meals</Typography>
       {content}
-    </>
+    </Container>
   );
 }
