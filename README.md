@@ -214,6 +214,9 @@ Then open `http://localhost:5173`.
 | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `/`                 | List of all topics                                                                                                   |
 | `/topics/:id/:slug` | One topic and its posts, e.g. `/topics/1/italian`. The name part is optional and only there to make the URL readable |
+| `/posts/:id`        | One post in full, with its comments                                                                                  |
+
+The frontend is styled with [MUI](https://mui.com/), using a custom warm brown and beige theme set in `src/main.tsx`.
 
 ---
 

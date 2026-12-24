@@ -1,6 +1,6 @@
 # Architecture Decision Record
 
-_As of 23/12/2026 (after comments)_
+_As of 24/12/2026_
 Includes both decisions implemented and soon to be implemented (marked _planned_).
 
 ### Tech stack
@@ -8,7 +8,8 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 - **Gin as the web framework:** built-in request binding and validation reduce boilerplate and help enforce input rules consistently. It also follows the assignment's advice to prefer a well-maintained library over writing your own implementation.
 - **PostgreSQL as the database:** hosting platforms like Render and Heroku wipe their disks on redeploy, which rules out a file-based database like SQLite for deployment. Using Postgres locally too means development matches production.
 - **React with TypeScript, set up with Vite:** required by the assignment, and Vite is its recommended build tool. Plain TypeScript was chosen over the React Compiler option, which adds automatic optimisation the app is too small to need and makes it harder to see what the code is doing.
-- **React Router in declarative mode:** the app only needs to map URLs to pages, and pages already fetch their own data with `useEffect`. The other modes add their own ways of loading data, which would mean learning and maintaining two approaches for the same job.
+- **MUI for the interface, with one custom theme:** MUI is the component library the assignment recommends, and it gives consistent, accessible pieces (cards, buttons, star ratings, alerts) instead of hand-styled HTML. Colours live in one theme in `main.tsx` (a warm brown and beige to suit a food site), so pages refer to names like `text.secondary` instead of hard-coded colours, and changing the look means editing one place. Small one-off tweaks use MUI's `sx` prop.
+- **React Router in declarative mode:** the app only needs to map URLs to pages, and pages already fetch their own data with `useFetch` (built on `useEffect`). The other modes add their own ways of loading data, which would mean learning and maintaining two approaches for the same job.
 - **pgx as the Postgres driver:** the most actively developed and widely used pure-Go Postgres driver, and it works with Go's standard database/sql interface.
 - **database/sql (via sql.Open) rather than pgx's native API:** it provides a built-in connection pool that's safe to share across concurrent requests, and keeps database code in the standard Go style.
 
@@ -70,10 +71,11 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 
 ### Frontend
 
-- **Every page handles loading, errors and empty results:** each page shows a loading message while waiting, a friendly message if the request fails, and an empty-state message (like "No topics yet") instead of a blank page. The full error goes to the browser console for debugging, the same way the backend logs details but sends clients a short message.
-- **Not found is shown differently from other failures:** a missing topic (404), or an ID that isn't a number (400), says the topic doesn't exist and links back to the topic list, since trying again won't help. Other failures say to try again later.
+- **Every page handles loading, errors and empty results:** each page shows a loading spinner while waiting, a friendly message if the request fails, and an empty-state message (like "No topics yet") instead of a blank page. The full error goes to the browser console for debugging, the same way the backend logs details but sends clients a short message.
+- **Not found is shown differently from other failures:** pages check the backend's error code, not just the status number. `TOPIC_NOT_FOUND` / `POST_NOT_FOUND`, or `INVALID_ID` for an ID that isn't a number, says the item doesn't exist, since trying again won't help. Codes say exactly what was missing, while a 404 only says something was. Any other failure, including the server being unreachable, says to try again later.
 - **Reading pages choose their own wording, while forms will show the backend's message:** on a reading page the frontend knows what fits best. On forms, only the backend knows exactly which rule was broken, and its messages are already written for users, so they are shown as they are. _(forms: planned)_
-- **Shared fetch helper** _(planned)_: once three pages repeat the same fetch, loading and error logic, it will move into one helper that always reads the backend's error JSON, so every page handles errors the same way.
+- **One shared way to fetch data:** once three pages repeated the same fetch, loading and error logic, it moved into `api.ts`. `apiFetch` sends the request and, when the server replies with an error, reads its error JSON and throws an `APIError` carrying the status, code and message, so every page reads errors the same way. If the reply isn't JSON, it falls back to a generic message instead of crashing. `useFetch` wraps it for pages: it returns `data`, `loading` and `err`, fetches again when the path changes, and resets all three at the start of each fetch so an old error can't stick to a new page.
+- **The site title lives in a shared app bar:** the title and app bar are defined once in `App.tsx`, around the routes, instead of being repeated on every page. The title links back to the topic list.
 - **Dates are kept as strings in TypeScript types:** Go sends times as text, and `response.json()` doesn't turn them back into dates, so the types say `string` rather than claiming they are `Date`s. They are converted only when shown.
 
 ### Validation
