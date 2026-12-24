@@ -7,12 +7,19 @@ import { AppBar, Container, Toolbar, Typography } from "@mui/material";
 function App() {
   return (
     <>
-      <AppBar position="sticky" component={Link} to={"/"}>
+      <AppBar position="sticky">
         <Toolbar>
-          <Typography variant="h4">Gossipping Over Meals</Typography>
+          <Typography
+            variant="h4"
+            component={Link}
+            to={"/"}
+            sx={{ color: "white", textDecoration: "none" }}
+          >
+            Gossipping Over Meals
+          </Typography>
         </Toolbar>
       </AppBar>
-      <Container>
+      <Container maxWidth="md" sx={{ py: 4 }}>
         <Routes>
           <Route path="/" element={<TopicsListPage />} />
           <Route path="/topics/:id/:slug?" element={<TopicDetailsPage />} />

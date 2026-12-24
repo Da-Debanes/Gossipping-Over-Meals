@@ -47,9 +47,9 @@ export function TopicsListPage() {
   }
 
   return (
-    <>
+    <Stack spacing={2}>
       <Typography variant="h4">Topics</Typography>
       {content}
-    </>
+    </Stack>
   );
 }

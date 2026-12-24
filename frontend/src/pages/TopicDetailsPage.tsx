@@ -65,7 +65,7 @@ export function TopicDetailsPage() {
                 <CardContent>
                   <Typography variant="h6">{post.name}</Typography>
 
-                  <Typography variant="body2">
+                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     By: {post.creator_name}
                   </Typography>
 
@@ -74,7 +74,7 @@ export function TopicDetailsPage() {
                     {post.area && <Chip label={post.area} />}
                   </Stack>
 
-                  <Typography variant="body2">
+                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     Created on: {new Date(post.created_at).toLocaleDateString()}
                   </Typography>
                 </CardContent>
@@ -85,13 +85,15 @@ export function TopicDetailsPage() {
       );
     }
     content = (
-      <>
+      <Stack spacing={2}>
         <Typography variant="h4"> {data.topic.name} </Typography>
         <Typography variant="body1"> {data.topic.description} </Typography>
-        <Typography variant="body2">By: {data.topic.creator_name}</Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          By: {data.topic.creator_name}
+        </Typography>
         <Divider sx={{ my: 1 }} />
         {posts}
-      </>
+      </Stack>
     );
   }
 

@@ -44,7 +44,7 @@ export function PostDetailsPage() {
     );
   } else {
     const post = (
-      <div>
+      <Stack spacing={1}>
         <Typography variant="h4">{data.post.name}</Typography>
 
         <Stack direction="row" spacing={2}>
@@ -76,12 +76,12 @@ export function PostDetailsPage() {
         </Stack>
 
         <Typography variant="body1">{data.post.review}</Typography>
-        <Typography variant="body2">
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
           By {data.post.creator_name} on:{" "}
           {new Date(data.post.created_at).toLocaleDateString()}
         </Typography>
         {data.post.updated_at && (
-          <Typography variant="body2">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
             Updated on: {new Date(data.post.updated_at).toLocaleDateString()}
           </Typography>
         )}
@@ -92,7 +92,7 @@ export function PostDetailsPage() {
         >
           Back to original topic
         </Button>
-      </div>
+      </Stack>
     );
 
     let comments: ReactNode;
@@ -109,12 +109,12 @@ export function PostDetailsPage() {
             <Card key={comment.id}>
               <CardContent>
                 <Typography variant="body1">{comment.content}</Typography>
-                <Typography variant="body2">
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
                   By: {comment.creator_name} on:{" "}
                   {new Date(comment.created_at).toLocaleDateString()}
                 </Typography>
                 {comment.updated_at && (
-                  <Typography variant="body2">
+                  <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     Updated on:{" "}
                     {new Date(comment.updated_at).toLocaleDateString()}
                   </Typography>
@@ -127,11 +127,11 @@ export function PostDetailsPage() {
     }
 
     content = (
-      <>
+      <Stack spacing={2}>
         {post}
         <Divider sx={{ my: 2 }} />
         {comments}
-      </>
+      </Stack>
     );
   }
 
