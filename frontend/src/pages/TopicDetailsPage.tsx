@@ -10,7 +10,6 @@ import {
   CardContent,
   Chip,
   CircularProgress,
-  Container,
   Divider,
   Rating,
   Stack,
@@ -48,7 +47,7 @@ export function TopicDetailsPage() {
   } else if (err || data === null) {
     content = (
       <Alert severity="error">
-        Couldn't load topics. Please try again later.
+        Couldn't load topic. Please try again later.
       </Alert>
     );
   } else {
@@ -64,12 +63,17 @@ export function TopicDetailsPage() {
             <Card key={post.id}>
               <CardActionArea component={Link} to={`/posts/${post.id}`}>
                 <CardContent>
-                  <strong>{post.name}</strong>
+                  <Typography variant="h6">{post.name}</Typography>
+
                   <Typography variant="body2">
                     By: {post.creator_name}
                   </Typography>
-                  <Rating readOnly value={post.rating} />
-                  {post.area && <Chip label={post.area} />}
+
+                  <Stack direction="row" spacing={2}>
+                    <Rating readOnly value={post.rating} />
+                    {post.area && <Chip label={post.area} />}
+                  </Stack>
+
                   <Typography variant="body2">
                     Created on: {new Date(post.created_at).toLocaleDateString()}
                   </Typography>
@@ -82,19 +86,14 @@ export function TopicDetailsPage() {
     }
     content = (
       <>
-        <Typography variant="h3"> {data.topic.name} </Typography>
-        <Typography variant="h4"> {data.topic.description} </Typography>
-        <Divider />
+        <Typography variant="h4"> {data.topic.name} </Typography>
+        <Typography variant="body1"> {data.topic.description} </Typography>
+        <Typography variant="body2">By: {data.topic.creator_name}</Typography>
+        <Divider sx={{ my: 1 }} />
         {posts}
-        {backToTopics}
       </>
     );
   }
 
-  return (
-    <Container>
-      <Typography variant="h2">Gossipping Over Meals</Typography>
-      {content}
-    </Container>
-  );
+  return content;
 }

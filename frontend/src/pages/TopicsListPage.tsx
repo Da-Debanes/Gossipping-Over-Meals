@@ -9,7 +9,6 @@ import {
   CardActionArea,
   CardContent,
   CircularProgress,
-  Container,
   Stack,
   Typography,
 } from "@mui/material";
@@ -28,7 +27,7 @@ export function TopicsListPage() {
     );
   } else if (data.length === 0) {
     content = (
-      <Alert security="info"> No topics yet. Be the first to make one! </Alert>
+      <Alert severity="info"> No topics yet. Be the first to make one! </Alert>
     );
   } else {
     content = (
@@ -48,10 +47,9 @@ export function TopicsListPage() {
   }
 
   return (
-    <Container>
-      <Typography variant="h2">Gossipping Over Meals</Typography>
-      <Typography variant="h3">Topics</Typography>
+    <>
+      <Typography variant="h4">Topics</Typography>
       {content}
-    </Container>
+    </>
   );
 }

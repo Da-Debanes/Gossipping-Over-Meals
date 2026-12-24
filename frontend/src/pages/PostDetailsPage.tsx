@@ -9,7 +9,6 @@ import {
   CardContent,
   Chip,
   CircularProgress,
-  Container,
   Divider,
   Rating,
   Stack,
@@ -26,12 +25,6 @@ export function PostDetailsPage() {
 
   let content: ReactNode;
 
-  let backToTopics = (
-    <Button component={Link} to="/" variant="text">
-      Back to all topics
-    </Button>
-  );
-
   if (loading) {
     content = <CircularProgress />;
   } else if (
@@ -40,42 +33,48 @@ export function PostDetailsPage() {
   ) {
     content = (
       <>
-        <Alert severity="error">This topic does not exist.</Alert>
-        {backToTopics}
+        <Alert severity="error">This post does not exist.</Alert>
       </>
     );
   } else if (err || data === null) {
     content = (
       <Alert severity="error">
-        Couldn't load topics. Please try again later.
+        Couldn't load post. Please try again later.
       </Alert>
     );
   } else {
     const post = (
       <div>
-        <h2>{data.post.name}</h2>
-        <Rating readOnly value={data.post.rating} />
-        {data.post.area && <Chip label={data.post.area} />}
-        {data.post.maps_link && (
-          <Button
-            href={data.post.maps_link}
-            variant="text"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Open in Google Maps
-          </Button>
-        )}
-        {data.post.menu_link && (
-          <Button
-            href={data.post.menu_link}
-            variant="text"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Show Menu
-          </Button>
-        )}
+        <Typography variant="h4">{data.post.name}</Typography>
+
+        <Stack direction="row" spacing={2}>
+          <Rating readOnly value={data.post.rating} />
+          {data.post.area && <Chip label={data.post.area} />}
+        </Stack>
+
+        <Stack direction="row" spacing={2}>
+          {data.post.maps_link && (
+            <Button
+              href={data.post.maps_link}
+              variant="text"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in Google Maps
+            </Button>
+          )}
+          {data.post.menu_link && (
+            <Button
+              href={data.post.menu_link}
+              variant="text"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Show Menu
+            </Button>
+          )}
+        </Stack>
+
         <Typography variant="body1">{data.post.review}</Typography>
         <Typography variant="body2">
           By {data.post.creator_name} on:{" "}
@@ -111,7 +110,7 @@ export function PostDetailsPage() {
               <CardContent>
                 <Typography variant="body1">{comment.content}</Typography>
                 <Typography variant="body2">
-                  By: {comment.creator_name} on: {""}
+                  By: {comment.creator_name} on:{" "}
                   {new Date(comment.created_at).toLocaleDateString()}
                 </Typography>
                 {comment.updated_at && (
@@ -132,15 +131,9 @@ export function PostDetailsPage() {
         {post}
         <Divider sx={{ my: 2 }} />
         {comments}
-        {backToTopics}
       </>
     );
   }
 
-  return (
-    <Container>
-      <Typography variant="h2">Gossipping Over Meals</Typography>
-      {content}
-    </Container>
-  );
+  return content;
 }
