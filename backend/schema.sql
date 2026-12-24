@@ -5,7 +5,9 @@ DROP TABLE IF EXISTS users;
 
 CREATE TABLE users (
     user_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_name varchar(80) NOT NULL
+    user_name varchar(80) NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE UNIQUE INDEX user_name_lower_unique on users (LOWER(user_name));

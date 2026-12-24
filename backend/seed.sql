@@ -1,5 +1,5 @@
-INSERT INTO users (user_name) 
-    VALUES ('Admin')
+INSERT INTO users (user_name, password_hash) 
+    VALUES ('Admin', '$2a$10$fDB0GRpThUJp7TCniWuiKukry53TqhjSyAvCHGk9kOTA3JZKiU9Mq') -- Admin Password for local deployment: sudoRM-rf
     ON CONFLICT DO NOTHING;
 
 INSERT INTO topics (name, description, created_by) VALUES 
