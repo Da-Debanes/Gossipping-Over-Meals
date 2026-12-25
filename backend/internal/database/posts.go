@@ -21,7 +21,7 @@ func (s *Store) GetAllPosts(topicID int) ([]models.PostSimple, error) {
 				restaurant_name,
 				created_by,
 				user_name,
-				created_at,
+				posts.created_at,
 				area,
 				rating
 			FROM posts
@@ -67,7 +67,7 @@ func (s *Store) GetPostByID(postID int) (models.Post, error) {
 				created_by,
 				user_name,
 				restaurant_name, 
-				created_at,
+				posts.created_at,
 				rating,
 				review,
 				area,

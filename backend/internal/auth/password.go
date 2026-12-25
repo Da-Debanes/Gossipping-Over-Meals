@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"errors"
+
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -10,7 +12,16 @@ func HashPassword(password string) (string, error) {
 	return string(hash), err
 }
 
+var ErrWrongPassword = errors.New("wrong password")
+
 // CheckPassword: does this password match this stored hash?
 func CheckPassword(hash, password string) error {
-	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
+	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
+		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+			return ErrWrongPassword
+		}
+
+		return err
+	}
+	return nil
 }

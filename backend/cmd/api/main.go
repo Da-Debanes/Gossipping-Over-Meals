@@ -33,6 +33,12 @@ func main() {
 		log.Fatal("frontend url cannot be accessed")
 	}
 
+	// Similarly check for the presence of the JWT_SECRET
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		log.Fatal("JWT secret key cannot be accessed")
+	}
+
 	// Set-up gin.Default() router which already has Logger and Recovery middleware
 	router := gin.Default()
 
@@ -51,7 +57,7 @@ func main() {
 	defer db.Close()
 
 	// Access the routes prepared for this project
-	routes.SetupRoutes(router, database.NewStore(db))
+	routes.SetupRoutes(router, database.NewStore(db), jwtSecret)
 
 	router.Run("localhost:8000")
 }

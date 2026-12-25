@@ -21,13 +21,13 @@ func (s *Store) GetAllComments(postID int) ([]models.Comment, error) {
 				created_by,
 				user_name,
 				content,
-				created_at,
+				comments.created_at,
 				updated_at
 			FROM comments
 			INNER JOIN users
 				ON created_by = user_id
 			WHERE post_id = $1
-			ORDER BY created_at`
+			ORDER BY comments.created_at`
 
 	rows, err := s.db.Query(query, postID)
 	if err != nil {
@@ -66,7 +66,7 @@ func (s *Store) GetCommentByID(commentID int) (models.Comment, error) {
 				created_by,
 				user_name,
 				content,
-				created_at,
+				comments.created_at,
 				updated_at
 			FROM comments
 			INNER JOIN users
