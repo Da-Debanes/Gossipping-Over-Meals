@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-// Holds the maximum allowable length for User Name Length
+// Holds the maximum allowable length for Username Length
 // Check with schema.sql to ensure they align
 const MinPasswordLength = 8
 const MaxPasswordBytes = 72
@@ -32,11 +32,11 @@ type RegisterRequest struct {
 func (u *RegisterRequest) Validate() error {
 	u.Name = strings.TrimSpace(u.Name)
 	if u.Name == "" {
-		return errors.New("User Name is required")
+		return errors.New("Username is required")
 	}
 
 	if utf8.RuneCountInString(u.Name) > MaxUsernameLength {
-		return fmt.Errorf("User Name must be at most %d characters", MaxUsernameLength)
+		return fmt.Errorf("Username must be at most %d characters", MaxUsernameLength)
 	}
 
 	if utf8.RuneCountInString(u.Password) < MinPasswordLength {
@@ -50,12 +50,13 @@ func (u *RegisterRequest) Validate() error {
 	return nil
 }
 
-// LoginRequest accepts the username and raw password needed to create a new user
+// LoginRequest accepts the username and raw password of an existing user
 type LoginRequest struct {
 	Name     string `json:"username"`
 	Password string `json:"password"`
 }
 
+// LoginResponse returns JWT token and User details upon successful login
 type LoginResponse struct {
 	Token string `json:"token"`
 	User  User   `json:"user"`
@@ -66,7 +67,7 @@ type LoginResponse struct {
 func (u *LoginRequest) Validate() error {
 	u.Name = strings.TrimSpace(u.Name)
 	if u.Name == "" {
-		return errors.New("User Name is required")
+		return errors.New("Username is required")
 	}
 
 	if u.Password == "" {

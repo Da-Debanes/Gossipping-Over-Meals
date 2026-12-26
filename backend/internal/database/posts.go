@@ -28,7 +28,7 @@ func (s *Store) GetAllPosts(topicID int) ([]models.PostSimple, error) {
 			INNER JOIN users
 				ON created_by = user_id
 			WHERE topic_id = $1
-			ORDER BY created_at`
+			ORDER BY posts.created_at`
 
 	rows, err := s.db.Query(query, topicID)
 	if err != nil {

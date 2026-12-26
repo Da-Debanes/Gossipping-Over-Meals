@@ -17,3 +17,16 @@ func CreateToken(userID int, secret string) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(secret))
 }
+
+// ParseToken returns the user ID or an error if the token is invalid or expired
+func ParseToken(tokenString, secret string) (int, error) {
+	claim := jwt.RegisteredClaims{}
+	keyFunc := func(token *jwt.Token) (any, error) {
+		return []byte(secret), nil
+	}
+	_, err := jwt.ParseWithClaims(tokenString, &claim, keyFunc, jwt.WithValidMethods([]string{"HS256"}))
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(claim.Subject)
+}

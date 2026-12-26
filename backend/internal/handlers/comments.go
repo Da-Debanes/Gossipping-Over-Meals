@@ -65,9 +65,7 @@ func PostNewComment(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// TODO: reqplace the logged-in user's ID once auth exists.
-		// Currently using Admin (me) as base userID(Hardcoded)
-		createdBy := 1
+		createdBy := c.GetInt("userID")
 
 		commentID, err := s.AddNewComment(request, createdBy)
 		if err != nil {

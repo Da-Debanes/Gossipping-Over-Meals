@@ -70,9 +70,7 @@ func PostNewTopic(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// TODO: replace with logged-in user's ID once auth exists.
-		// Currently using Admin (me) as base userID (Hardcoded)
-		createdBy := 1
+		createdBy := c.GetInt("userID")
 
 		topicID, err := s.AddNewTopic(request, createdBy)
 		if err != nil {

@@ -46,7 +46,7 @@ func main() {
 	router.Use(cors.New(cors.Config{
 		AllowOrigins: []string{frontendURL},
 		AllowMethods: []string{"DELETE", "GET", "PATCH", "POST", "PUT"},
-		AllowHeaders: []string{"Content-Type"},
+		AllowHeaders: []string{"Authorization", "Content-Type"},
 	}))
 	router.SetTrustedProxies(nil)
 
