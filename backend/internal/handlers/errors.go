@@ -38,7 +38,7 @@ func respondError(c *gin.Context, status int, code ErrorCode, msg string) {
 
 // checkOwner sends a 403 and returns false if the logged-in user isn't the owner
 func checkOwner(c *gin.Context, ownerID int, msg string) bool {
-	if c.GetInt("userID") != ownerID {
+	if c.GetInt(userIDKey) != ownerID {
 		respondError(c, http.StatusForbidden, CodeForbidden, msg)
 		return false
 	}

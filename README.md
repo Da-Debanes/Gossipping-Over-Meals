@@ -11,9 +11,11 @@ A restaurant-review forum. Topics are cuisines or restaurant types, each post is
 ## Who can do what
 
 - **Anyone, even without an account,** can browse topics, posts and comments.
-- **Logged-in users** can create topics, posts and comments. _(Login is planned; for now every change is made as the `Admin` user.)_
-- **Only the creator** of a topic, post or comment can edit or delete it, and this is checked by the backend. _(planned, with login)_
+- **Logged-in users** can create topics, posts and comments.
+- **Only the creator** of a topic, post or comment can edit or delete it, and this is checked by the backend. This includes topics, and there are no admin powers: the seeded `Admin` account follows the same rules as everyone else.
 - **Topics** can only have their description edited, never their name, and can only be deleted while they have no posts, so one user can't wipe out other people's reviews.
+
+This all works in the backend. The register, login and editing pages on the frontend are _planned_.
 
 ---
 
@@ -34,7 +36,7 @@ CREATE DATABASE restaurant_forum;
 
 ### 2. Configure environment variables
 
-In the `backend/` folder, copy the example file and fill in your own connection details:
+In the `backend/` folder, copy the example file and fill in your own values:
 
 ```bash
 cp .env.example .env
@@ -45,13 +47,18 @@ cp .env.example .env
 ```
 DATABASE_URL=postgres://<your-username>@localhost:5432/restaurant_forum?sslmode=disable
 FRONTEND_URL=http://localhost:5173
+JWT_SECRET=<your-own-secret>
 ```
 
 With Postgres.app, `<your-username>` is your macOS username and no password is needed. If you are unsure of your details, run `\conninfo` inside `psql`.
 
-`FRONTEND_URL` is the address the frontend runs on. The backend only accepts browser requests from this address (see CORS in the decision log). The server won't start if either variable is missing.
+`FRONTEND_URL` is the address the frontend runs on. The backend only accepts browser requests from this address (see CORS in the decision log).
 
-`.env` is git-ignored, so your credentials stay on your machine.
+`JWT_SECRET` is used to sign login tokens. Generate your own with `openssl rand -hex 32`. Anyone who knows it could log in as any user, so never commit it.
+
+The server won't start if any of the three is missing.
+
+`.env` is git-ignored, so your credentials and secret stay on your machine.
 
 ### 3. Create the tables and add sample data
 
@@ -65,6 +72,8 @@ psql -d restaurant_forum -f seed.sql
 - `schema.sql` creates the tables. **It drops existing tables first, so it wipes all data each time it runs.** Only use it for a fresh setup.
 - `seed.sql` adds a default `Admin` user, a few starter topics with descriptions, three sample posts and two comments on the first post (so listing posts and comments, and deleting a non-empty topic, can be tested). Run it once after `schema.sql`; running it again adds duplicate posts and comments.
 
+To try things as the seeded user, log in as `Admin` with the password `sudoRM-rf`. This is for local use only, since the password is public.
+
 ### 4. Run the server
 
 From the `backend/` folder (not from `cmd/api`, or the `.env` file will not be found):
@@ -76,6 +85,17 @@ go run ./cmd/api
 The server runs at `http://localhost:8000`.
 
 ### 5. Try it out
+
+**Accounts**
+
+| Method | Route            | Description                                                                                                 |
+| ------ | ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| POST   | `/auth/register` | Create an account and return it (never the password). Body: `{"username": "alice", "password": "pizza123"}` |
+| POST   | `/auth/login`    | Log in with the same body. Returns `{"token": "...", "user": {...}}`                                        |
+
+Usernames can be up to 80 characters and are unique regardless of casing. Passwords need at least 8 characters and at most 72 bytes.
+
+**Every POST, PUT, PATCH and DELETE below needs a login.** Send the token in a header: `Authorization: Bearer <token>`. Tokens last 24 hours. Every GET is open to everyone. Editing and deleting only work on things you created.
 
 **Topics**
 
@@ -120,22 +140,31 @@ Fields for creating a post. Updating uses the same fields and rules, except that
 | `maps_link` | No       | Up to 500 characters                  |
 | `menu_link` | No       | Up to 500 characters                  |
 
-Examples:
+Examples. Log in first and save the token, since the commands that change data use it:
 
 ```bash
+curl -X POST localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "Admin", "password": "sudoRM-rf"}'
+
+TOKEN="paste-the-token-here"
+
 curl localhost:8000/topics
 
 curl localhost:8000/topics/1
 
 curl -X POST localhost:8000/topics \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"name": "Japanese", "description": "Sushi, ramen and izakayas"}'
 
 curl -X PATCH localhost:8000/topics/1 \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"description": "Pasta, pizza and regional dishes"}'
 
-curl -X DELETE localhost:8000/topics/2
+curl -X DELETE localhost:8000/topics/2 \
+  -H "Authorization: Bearer $TOKEN"
 
 curl localhost:8000/topics/1/posts
 
@@ -143,25 +172,31 @@ curl localhost:8000/posts/1
 
 curl -X POST localhost:8000/posts \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"topic": 1, "name": "Test Trattoria", "rating": 4, "area": "Bugis"}'
 
 curl -X PUT localhost:8000/posts/1 \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"rating": 4, "review": "Still good on a second visit", "area": "Bugis", "maps_link": "", "menu_link": ""}'
 
-curl -X DELETE localhost:8000/posts/2
+curl -X DELETE localhost:8000/posts/2 \
+  -H "Authorization: Bearer $TOKEN"
 
 curl localhost:8000/posts/1/comments
 
 curl -X POST localhost:8000/comments \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"post": 1, "content": "Agreed, the arrabiata is great"}'
 
 curl -X PATCH localhost:8000/comments/1 \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"content": "Edited: still great"}'
 
-curl -X DELETE localhost:8000/comments/1
+curl -X DELETE localhost:8000/comments/1 \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ### Error responses
@@ -177,15 +212,15 @@ Every error response has the same shape, with a human-readable message and a fix
 | `INVALID_REQUEST`      | 400    | Malformed JSON, or the wrong shape                                              |
 | `VALIDATION_FAILED`    | 400    | A field breaks a rule (e.g. empty or too-long name, or a rating outside 1 to 5) |
 | `INVALID_ID`           | 400    | Non-numeric ID in the URL, e.g. `/topics/abc`                                   |
-| `UNAUTHORIZED`         | 401    | Not logged in _(planned)_                                                       |
-| `INVALID_CREDENTIALS`  | 401    | Wrong username or password _(planned)_                                          |
-| `FORBIDDEN`            | 403    | Not the owner of the topic, post or comment _(planned)_                         |
+| `UNAUTHORIZED`         | 401    | Not logged in, or the token is invalid or has expired                           |
+| `INVALID_CREDENTIALS`  | 401    | Wrong username or password                                                      |
+| `FORBIDDEN`            | 403    | Not the owner of the topic, post or comment                                     |
 | `TOPIC_NOT_FOUND`      | 404    | No topic with that ID, including when creating a post                           |
 | `POST_NOT_FOUND`       | 404    | No post with that ID, including when creating a comment                         |
 | `COMMENT_NOT_FOUND`    | 404    | No comment with that ID                                                         |
 | `TOPIC_ALREADY_EXISTS` | 409    | A topic with that name already exists (case-insensitive)                        |
 | `TOPIC_NOT_EMPTY`      | 409    | Topic still has posts, so it can't be deleted                                   |
-| `USERNAME_TAKEN`       | 409    | Username already registered _(planned)_                                         |
+| `USERNAME_TAKEN`       | 409    | Username already registered (case-insensitive)                                  |
 | `INTERNAL_ERROR`       | 500    | Something went wrong on the server                                              |
 
 ---

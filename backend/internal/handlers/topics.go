@@ -70,7 +70,7 @@ func PostNewTopic(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		createdBy := c.GetInt("userID")
+		createdBy := c.GetInt(userIDKey)
 
 		topicID, err := s.AddNewTopic(request, createdBy)
 		if err != nil {
@@ -135,7 +135,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 		}
 
 		// Check if topic even is yours
-		if !checkOwner(c, topic.CreatedBy, "You can only modify your own topic") {
+		if !checkOwner(c, topic.CreatedBy, "You can only modify your own topics") {
 			return
 		}
 
@@ -182,7 +182,7 @@ func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 		}
 
 		// Check if topic even is yours
-		if !checkOwner(c, topic.CreatedBy, "You can only delete your own topic") {
+		if !checkOwner(c, topic.CreatedBy, "You can only delete your own topics") {
 			return
 		}
 

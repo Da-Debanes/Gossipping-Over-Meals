@@ -65,7 +65,7 @@ func PostNewComment(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		createdBy := c.GetInt("userID")
+		createdBy := c.GetInt(userIDKey)
 
 		commentID, err := s.AddNewComment(request, createdBy)
 		if err != nil {

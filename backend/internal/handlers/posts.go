@@ -93,7 +93,7 @@ func PostNewPost(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		createdBy := c.GetInt("userID")
+		createdBy := c.GetInt(userIDKey)
 
 		postID, err := s.AddNewPost(request, createdBy)
 		if err != nil {
@@ -141,7 +141,7 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 		}
 
 		// See if the post even exists
-		PostBefore, err := s.GetPostByID(postID)
+		existingPost, err := s.GetPostByID(postID)
 		if err != nil {
 			// Post not found case
 			if errors.Is(err, database.ErrPostNotFound) {
@@ -156,7 +156,7 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 		}
 
 		// Check if the post even is yours
-		if !checkOwner(c, PostBefore.CreatedBy, "You can only modify your own post") {
+		if !checkOwner(c, existingPost.CreatedBy, "You can only modify your own posts") {
 			return
 		}
 
@@ -207,7 +207,7 @@ func DeletePostByID(s *database.Store) func(*gin.Context) {
 		}
 
 		// Check if post is even yours
-		if !checkOwner(c, post.CreatedBy, "You can only delete your own post") {
+		if !checkOwner(c, post.CreatedBy, "You can only delete your own posts") {
 			return
 		}
 

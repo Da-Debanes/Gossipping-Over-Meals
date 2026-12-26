@@ -8,6 +8,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// userIDKey is where RequireLogin stores the logged-in user's ID
+const userIDKey = "userID"
+
+// RequireLogin loggedIn routes by storing the user's ID under "userID" for the handler to identify who requested
 func RequireLogin(jwtSecret string) func(*gin.Context) {
 	return func(c *gin.Context) {
 		tokenString, found := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
@@ -22,6 +26,6 @@ func RequireLogin(jwtSecret string) func(*gin.Context) {
 			c.Abort()
 			return
 		}
-		c.Set("userID", userID)
+		c.Set(userIDKey, userID)
 	}
 }

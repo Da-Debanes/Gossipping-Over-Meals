@@ -1,6 +1,6 @@
 # Architecture Decision Record
 
-_As of 24/12/2026_
+_As of 26/12/2026_
 Includes both decisions implemented and soon to be implemented (marked _planned_).
 
 ### Tech stack
@@ -16,6 +16,7 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 ### Code organisation
 
 - **Layered structure (routes → handlers → store):** each layer has one job. Routes map URLs to handlers, handlers deal with HTTP requests and responses, and the Store deals with SQL. This roughly follows MVC, with models/ and the Store as the Model, handlers as the Controller, and the React frontend as the View. Unlike classic MVC, where the server renders HTML pages, this backend is an API that only returns JSON, and the View is a separate frontend app.
+- **Password and token code in its own `auth` package:** handlers only deal with HTTP and the Store only with SQL, so hashing passwords and creating or checking tokens fits in neither. Keeping them in `internal/auth` means only that package knows about bcrypt and JWTs, and handlers simply ask it to hash, check or parse.
 - **A single Store wrapping the database connection:** all SQL lives in one package, so queries are written once and reused, and handlers can't run raw SQL. The connection is a private (lowercase) field, so only the database package can access it.
 - **One Store split across files by table:** one database means one Store, with its methods organised into files like topics.go and posts.go for readability.
 - **Dependency injection instead of global variables:** main opens the database once, builds the Store, and passes it down. Every dependency is visible in function signatures, and nothing is hidden global state.
@@ -29,6 +30,7 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 - **Database URL in an environment variable (.env, git-ignored):** credentials stay out of the repository, and the same code runs locally and in deployment with only the setting changing. A .env.example documents the required variables.
 - **A missing .env file is not fatal, but a missing DATABASE_URL is:** in deployment, the hosting platform sets environment variables directly and there is no .env file. The server only refuses to start if `DATABASE_URL` is actually unset.
 - **CORS allows only the frontend's address, from an environment variable:** the browser blocks a page on one address (the frontend, `localhost:5173`) from reading data from another (the API, `localhost:8000`) unless the API allows it. Only the address in `FRONTEND_URL` is allowed, rather than every site, so other websites can't use the API from a visitor's browser. Like `DATABASE_URL`, the server refuses to start without it, so a missing setting is caught straight away instead of showing up as a broken frontend.
+- **The JWT secret is an environment variable, passed in from main:** anyone who has it can create a valid token for any user, so it is never committed, and `.env.example` only holds a placeholder. The server refuses to start without it. If a handler read it directly, a missing secret would quietly become an empty one. `main` reads it once and passes it down, like the Store.
 - **Trusted proxies disabled:** Gin trusts all proxies by default, which would let clients fake their IP address. This is set to trust none locally, and will be configured for the hosting platform's proxy on deployment.
 
 ### Database setup
@@ -54,7 +56,7 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 - **Only restaurant name and rating are required in a post:** together they are the minimum that makes a post useful. Area, review, maps link and menu link are optional, and default to an empty string for the same reason as topic descriptions.
 - **Ratings are whole numbers from 1 to 5:** checked in `Validate()` for a clear error message, and by a `CHECK` constraint in the database as a safety net.
 - **created_at and updated_at timestamps:** support showing post times and marking edited content. PostgreSQL sets `created_at` itself, and clients can't send it, so post dates can't be faked. `updated_at` stays NULL until a post is first edited, so NULL means "never edited". Both use the database's `now()` rather than Go's clock, so the two times can always be compared safely.
-- **Passwords stored only as bcrypt hashes:** plain-text passwords are never stored or logged, as the assignment requires. _(planned)_
+- **`password_hash` is `TEXT`, not `varchar`:** the other limits restrict what users type, but this value is only ever produced by the backend. It also wouldn't need changing if the hashing algorithm did.
 - **Indexes on the foreign keys that pages look up by:** loading a post's comments (`comments.post_id`) is the most frequent query, and opening a topic lists its posts (`posts.topic_id`). PostgreSQL indexes primary keys automatically but not foreign keys, so these two are added in `schema.sql`. Without them, every lookup reads the whole table.
 - **Comments are required and capped at 2,000 characters:** a comment is a reply, not a review, so it gets a smaller limit than a post's review. Content is trimmed before checking, so a comment of only spaces is rejected, and the column has no default, so the database refuses an empty comment too.
 
@@ -65,7 +67,7 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 - **Database errors are translated into the app's own errors:** the Store detects specific PostgreSQL error codes (e.g. a unique violation) and returns named errors such as `ErrDuplicateTopic`. Handlers check for these with `errors.Is`, so they never need to know about PostgreSQL. For example, creating a post under a topic that doesn't exist causes a foreign key violation (`23503`), which becomes `ErrTopicNotFound` and is returned as `404 TOPIC_NOT_FOUND`. The Store uses `errors.As` to inspect PostgreSQL error codes; handlers only ever see the app's own errors.
 - **Consistent error responses with fixed codes:** every error is sent through one helper as `{"error": message, "code": CODE}`. Messages are written in sentence case from the user's point of view and may change freely; codes are a fixed contract the frontend relies on, so they are never renamed once used. All codes are defined as constants in one file (`handlers/errors.go`), with a typed `ErrorCode` so random strings can't be passed by mistake.
 - **Internal errors follow Go conventions:** lowercase, no trailing punctuation, and wrapped as `action: cause` (e.g. `get topic by id: connection refused`), so logs read as a trail of where a failure happened.
-- **Status codes reflect who caused the error:** 400 for invalid input (including non-numeric IDs in the URL), 404 for missing resources, 409 for conflicts with existing data (e.g. a duplicate topic name), and 500 for server-side failures.
+- **Status codes reflect who caused the error:** 400 for invalid input (including non-numeric IDs in the URL), 401 for not being logged in or a failed login, 403 for changing something that belongs to someone else, 404 for missing resources, 409 for conflicts with existing data (e.g. a duplicate topic name), and 500 for server-side failures.
 - **Generic error messages to clients:** the full error is logged on the server, but clients only receive a short message like `failed to load topics`, so internal details like table names are never exposed.
 - **Empty results are not errors:** a list with no items returns 200 with `[]`, not `null` or an error.
 
@@ -81,7 +83,7 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 ### Validation
 
 - **The backend never trusts the frontend:** anyone can send requests directly (e.g. with curl), bypassing the frontend entirely. Frontend validation exists for quick user feedback, but every rule is enforced on the backend.
-- **Validation order: bind → trim → validate → database:** binding only catches malformed JSON (`INVALID_REQUEST`). Each request struct's `Validate()` method then trims the text fields and checks the trimmed values, returning a user-friendly error (`VALIDATION_FAILED`). Cheap checks run first, and the database is only touched once input is known to be valid.
+- **Validation order: bind → trim → validate → database:** binding only catches malformed JSON (`INVALID_REQUEST`). Each request struct's `Validate()` method then trims the text fields and checks the trimmed values, returning a user-friendly error (`VALIDATION_FAILED`). Cheap checks run first, and the database is only touched once input is known to be valid. Passwords are the one exception to trimming, since a space may be deliberate.
 - **Length limits as named constants, not magic numbers:** limits like the maximum topic name and description lengths are named constants used by `Validate()`, rather than numbers inside struct tags (Go can't use constants in tags). Lengths are counted in characters with `utf8.RuneCountInString`, matching PostgreSQL's `varchar`, rather than in bytes. The name limit also exists in `schema.sql` as `varchar(80)`, so both places carry a comment to keep them in sync.
 - **Handler validation first, database constraints as a safety net:** handlers reject bad input (missing or too-long names) with clear 400 messages, while database constraints (NOT NULL, unique indexes, foreign keys) catch anything that slips through.
 
@@ -96,10 +98,31 @@ Includes both decisions implemented and soon to be implemented (marked _planned_
 - **PUT rather than PATCH for editing posts:** the edit form will be prefilled with the post's current values and send every editable field, so each update is a full replacement. This avoids having to tell "field not sent" apart from "field cleared", which a partial update would need pointers for. The trade-off is that a client leaving out an optional field clears it. A missing rating is rejected by `Validate()`.
 - **PATCH on a missing ID returns 404 rather than creating a topic:** clients can't choose IDs (PostgreSQL generates them), a description alone isn't a complete topic, and silently creating something at a mistyped ID would hide mistakes.
 - **DELETE returns 204 No Content:** once a topic, post or comment is deleted there is nothing left to return, so the response has no body.
-- **Fetch first, then update or delete:** PATCH, PUT and DELETE first load the topic, post or comment (404 if missing), then make the change. This order leaves a clear slot for the ownership check (403) once authentication exists. The Store also checks that the UPDATE or DELETE affected a row, as a safety net if it was deleted in between.
+- **Fetch first, then update or delete:** PATCH, PUT and DELETE first load the topic, post or comment (404 if missing), then make the change. The ownership check (403) sits between the two, since the owner isn't known until the item is loaded. The Store also checks that the UPDATE or DELETE affected a row, as a safety net if it was deleted in between.
 - **Deleting a post deletes its comments too, for now:** comments point to their post with `ON DELETE CASCADE`, so the database removes them in the same step. Unlike topics, a post is a single review, so less is lost. A later improvement could keep the comments and show the post's review and author as [deleted], like Reddit, since other people wrote those comments. _(planned)_
 
+### Login and security
+
+- **bcrypt for passwords:** passwords are only ever stored as bcrypt hashes, and are never logged. Argon2id resists GPU cracking better because each guess needs a lot of memory, but Go's argon2 package leaves the salt, storage format and comparison to the developer. Go's bcrypt package handles all three, so there is less to get wrong. The trade-off is that bcrypt only accepts passwords up to 72 bytes.
+- **Every hash has its own random salt:** two users with the same password get different hashes, so cracking one doesn't reveal the other. bcrypt stores the salt inside the hash, so no extra column is needed. It also means login can't search by hash: it fetches the user by username, then compares in Go.
+- **Passwords are hashed on the backend, not the frontend:** if the frontend sent a hash, that hash would simply become the password, and anyone who intercepted it could log in with it. HTTPS protects passwords on the way to the server (provided by the hosting platform once deployed), and bcrypt protects them in the database.
+- **Password length is checked in two units:** the minimum of 8 counts characters, since it is a rule for people. The maximum of 72 counts bytes, since that is bcrypt's own limit, and characters like emoji take several bytes each.
+- **Login doesn't check password length:** a password that is too short is simply wrong. If the minimum were raised later, checking it at login would lock out people with older passwords.
+- **The password hash can't leak through the API:** the `User` struct has no field for it, so it can't end up in a response by accident. The Store returns it separately, only for login.
+- **Unknown usernames and wrong passwords get the same reply:** both return `401 INVALID_CREDENTIALS` with the same message, so login doesn't reveal which half was right.
+- **JWTs rather than server-side sessions:** the assignment recommends them, and the backend can check who is asking without storing sessions or querying the database on each request. The trade-off is that one token can't be cancelled early, and the backend doesn't notice if its user no longer exists. Users can't be deleted in this app, so the second only matters when the database is reset.
+- **Tokens hold only the user's ID and an expiry:** a token's contents can be read by anyone, so nothing private goes in it. What can't be done is changing it, because the signature would no longer match.
+- **Tokens expire after 24 hours:** this limits how long a stolen token is useful, at the cost of logging in again each day.
+- **HS256 for signing:** it uses one secret to both create and check tokens, which suits a single backend that does both. Key pairs (like ES256) help when other services need to check tokens without being able to create them. Only HS256 is accepted when checking, so a token can't choose how it is verified.
+- **Registering doesn't log the user in:** it only creates the account, so tokens are given out in exactly one place. The frontend can log in straight after registering. _(frontend: planned)_
+- **Logging out happens on the frontend:** the server keeps no session, so logging out means the frontend discards its token. _(planned)_
+
 ### Permissions
+
+- **One middleware checks logins for every protected route:** all routes that change data are in one group that uses `RequireLogin`. It checks the token and passes the user's ID to the handler, so no handler repeats this, and new routes are protected by adding them to the group.
+- **401 and 403 mean different things:** 401 means the backend doesn't know who is asking, so logging in helps. 403 means it knows, and the answer is no.
+- **One helper checks ownership:** `checkOwner` compares the logged-in user with the item's creator and sends the 403. All six edit and delete handlers use it, so the rule lives in one place. It reads the user's ID from the verified token, never from the request body.
+- **No admin powers:** the `Admin` account only owns the sample data. The assignment asks for users to manage their own content, and moderation would need roles, which the app doesn't have.
 
 - **Users create and manage their own topics:** topics store created_by, so only the creator can edit a topic's description or delete it, enforced on the backend.
 - **Topics can only be deleted when empty:** this prevents one user from wiping out other users' posts. It's enforced by the database itself, via `ON DELETE RESTRICT` on the posts table's foreign key to topics, rather than by counting posts in Go first. This keeps the delete to a single plain query, and the rule holds even if another code path forgets to check. PostgreSQL rejects the delete with a restrict violation (`23001`), which the Store translates into `ErrTopicNotEmpty` and the handler returns as `409 TOPIC_NOT_EMPTY`. Because a blocked delete is an error rather than "0 rows deleted", "not empty" and "not found" can never be confused.
