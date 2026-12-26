@@ -119,7 +119,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the topic even exists and is yours
+		// See if the topic even exists
 		topic, err := s.GetTopicByID(topicID)
 		if err != nil {
 			// Topic not found case
@@ -128,14 +128,14 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 				return
 			}
 
-			// Not your topic case
-			if !checkOwner(c, topic.ID, "You can only modify your own topic") {
-				return
-			}
-
 			// All other server errors
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified topic")
+			return
+		}
+
+		// Check if topic even is yours
+		if !checkOwner(c, topic.CreatedBy, "You can only modify your own topic") {
 			return
 		}
 
@@ -166,16 +166,12 @@ func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the topic even exists and is yours
-		if topic, err := s.GetTopicByID(id); err != nil {
+		// See if the topic even exists
+		topic, err := s.GetTopicByID(id)
+		if err != nil {
 			// Topic not found case
 			if errors.Is(err, database.ErrTopicNotFound) {
 				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
-				return
-			}
-
-			// Not your topic case
-			if !checkOwner(c, topic.ID, "You can only delete your own topic") {
 				return
 			}
 
@@ -185,7 +181,10 @@ func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// TODO: Authorisation checks
+		// Check if topic even is yours
+		if !checkOwner(c, topic.CreatedBy, "You can only delete your own topic") {
+			return
+		}
 
 		if err := s.DeleteEmptyTopic(id); err != nil {
 			// Topic not empty case

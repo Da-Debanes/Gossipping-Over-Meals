@@ -112,7 +112,7 @@ func PatchCommentByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the comment even exists and is yours
+		// See if the comment even exists
 		comment, err := s.GetCommentByID(commentID)
 		if err != nil {
 			// Comment not found case
@@ -121,14 +121,14 @@ func PatchCommentByID(s *database.Store) func(*gin.Context) {
 				return
 			}
 
-			// Not your comment case
-			if !checkOwner(c, comment.ID, "You can only modify your own comments") {
-				return
-			}
-
 			// All other server errors
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified comment")
+			return
+		}
+
+		// Check if comment even is yours
+		if !checkOwner(c, comment.CreatedBy, "You can only modify your own comments") {
 			return
 		}
 
@@ -172,22 +172,23 @@ func DeleteCommentByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the comment even exists and is yours
-		if comment, err := s.GetCommentByID(commentID); err != nil {
+		// See if the comment even exists
+		comment, err := s.GetCommentByID(commentID)
+		if err != nil {
 			// Comment not found case
 			if errors.Is(err, database.ErrCommentNotFound) {
 				respondError(c, http.StatusNotFound, CodeCommentNotFound, "Comment not found")
 				return
 			}
 
-			// Not your comment case
-			if !checkOwner(c, comment.ID, "You can only delete your own comments") {
-				return
-			}
-
 			// All other server errors
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete comment")
+			return
+		}
+
+		// Check if comment even is yours
+		if !checkOwner(c, comment.CreatedBy, "You can only delete your own comments") {
 			return
 		}
 

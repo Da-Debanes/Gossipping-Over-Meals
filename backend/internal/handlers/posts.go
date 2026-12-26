@@ -140,22 +140,23 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the post even exists and is yours
-		if post, err := s.GetPostByID(postID); err != nil {
+		// See if the post even exists
+		PostBefore, err := s.GetPostByID(postID)
+		if err != nil {
 			// Post not found case
 			if errors.Is(err, database.ErrPostNotFound) {
 				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
 				return
 			}
 
-			// Not your post case
-			if !checkOwner(c, post.ID, "You can only modify your own post") {
-				return
-			}
-
 			// All other server errors
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update post")
+			return
+		}
+
+		// Check if the post even is yours
+		if !checkOwner(c, PostBefore.CreatedBy, "You can only modify your own post") {
 			return
 		}
 
@@ -190,22 +191,23 @@ func DeletePostByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the post even exists and is yours
-		if post, err := s.GetPostByID(postID); err != nil {
+		// See if the post even exists
+		post, err := s.GetPostByID(postID)
+		if err != nil {
 			// Post not found case
 			if errors.Is(err, database.ErrPostNotFound) {
 				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
 				return
 			}
 
-			// Not your post case
-			if !checkOwner(c, post.ID, "You can only delete your own post") {
-				return
-			}
-
 			// All other server errors
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete post")
+			return
+		}
+
+		// Check if post is even yours
+		if !checkOwner(c, post.CreatedBy, "You can only delete your own post") {
 			return
 		}
 
