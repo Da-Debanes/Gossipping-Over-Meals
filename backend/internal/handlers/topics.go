@@ -97,7 +97,7 @@ func PostNewTopic(s *database.Store) func(*gin.Context) {
 }
 
 // PatchTopicByID handles PATCH /topics/:id by replacing the description of topic at id
-// Returns 400 for malformed JSON or invalid fields, 404 for topic not found
+// Returns 400 for malformed JSON or invalid fields, 403 for unauthorised modification 404 for topic not found
 func PatchTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		topicID, err := parseID(c)
@@ -119,7 +119,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the topic even exists
+		// See if the topic even exists and is yours
 		topic, err := s.GetTopicByID(topicID)
 		if err != nil {
 			// Topic not found case
@@ -128,13 +128,16 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 				return
 			}
 
+			// Not your topic case
+			if !checkOwner(c, topic.ID, "You can only modify your own topic") {
+				return
+			}
+
 			// All other server errors
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified topic")
 			return
 		}
-
-		// TODO: Authorisation checks
 
 		if err := s.UpdateTopicDescription(topicID, request.Description); err != nil {
 			// Topic not found case
@@ -155,7 +158,7 @@ func PatchTopicByID(s *database.Store) func(*gin.Context) {
 }
 
 // DeleteTopicByID handles DELETE /topics/:id by deleting a topic only if it is empty
-// Returns 400 for invalid ID, 404 if not found, 409 if the topic has posts
+// Returns 400 for invalid ID, 403 for unauthorised delete, 404 if not found, 409 if the topic has posts
 func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		id, err := parseID(c)
@@ -163,11 +166,16 @@ func DeleteTopicByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the topic even exists
-		if _, err := s.GetTopicByID(id); err != nil {
+		// See if the topic even exists and is yours
+		if topic, err := s.GetTopicByID(id); err != nil {
 			// Topic not found case
 			if errors.Is(err, database.ErrTopicNotFound) {
 				respondError(c, http.StatusNotFound, CodeTopicNotFound, "Topic not found")
+				return
+			}
+
+			// Not your topic case
+			if !checkOwner(c, topic.ID, "You can only delete your own topic") {
 				return
 			}
 

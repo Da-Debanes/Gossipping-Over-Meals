@@ -90,7 +90,7 @@ func PostNewComment(s *database.Store) func(*gin.Context) {
 }
 
 // PatchCommentByID handles PATCH /comments/:id by replacing the content of comment at id
-// Returns 400 for malformed JSON or invalid fields, 404 for comment not found
+// Returns 400 for malformed JSON or invalid fields, 404 for comment not found, 403 for not your comment
 func PatchCommentByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		commentID, err := parseID(c)
@@ -112,7 +112,7 @@ func PatchCommentByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the comment even exists
+		// See if the comment even exists and is yours
 		comment, err := s.GetCommentByID(commentID)
 		if err != nil {
 			// Comment not found case
@@ -121,13 +121,16 @@ func PatchCommentByID(s *database.Store) func(*gin.Context) {
 				return
 			}
 
+			// Not your comment case
+			if !checkOwner(c, comment.ID, "You can only modify your own comments") {
+				return
+			}
+
 			// All other server errors
 			log.Println(err)
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to obtain specified comment")
 			return
 		}
-
-		// TODO: Authorisation checks
 
 		if err := s.UpdateComment(commentID, request.Content); err != nil {
 			// Topic not found case
@@ -161,7 +164,7 @@ func PatchCommentByID(s *database.Store) func(*gin.Context) {
 }
 
 // DeleteCommentByID handles DELETE /comments/:id
-// Returns 400 for invalid ID, 404 for post not found
+// Returns 400 for invalid ID, 403 for unauthorised delete, 404 for post not found
 func DeleteCommentByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		commentID, err := parseID(c)
@@ -169,11 +172,16 @@ func DeleteCommentByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the comment even exists
-		if _, err := s.GetCommentByID(commentID); err != nil {
+		// See if the comment even exists and is yours
+		if comment, err := s.GetCommentByID(commentID); err != nil {
 			// Comment not found case
 			if errors.Is(err, database.ErrCommentNotFound) {
 				respondError(c, http.StatusNotFound, CodeCommentNotFound, "Comment not found")
+				return
+			}
+
+			// Not your comment case
+			if !checkOwner(c, comment.ID, "You can only delete your own comments") {
 				return
 			}
 
@@ -182,8 +190,6 @@ func DeleteCommentByID(s *database.Store) func(*gin.Context) {
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete comment")
 			return
 		}
-
-		// TODO: Authorisation checks
 
 		if err := s.DeleteComment(commentID); err != nil {
 			if errors.Is(err, database.ErrCommentNotFound) {

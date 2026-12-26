@@ -1,6 +1,10 @@
 package handlers
 
-import "github.com/gin-gonic/gin"
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
 
 type ErrorCode string
 
@@ -30,4 +34,14 @@ type errorResponse struct {
 func respondError(c *gin.Context, status int, code ErrorCode, msg string) {
 	response := errorResponse{Error: msg, Code: code}
 	c.JSON(status, response)
+}
+
+// checkOwner sends a 403 and returns false if the logged-in user isn't the owner
+func checkOwner(c *gin.Context, ownerID int, msg string) bool {
+	if c.GetInt("userID") != ownerID {
+		respondError(c, http.StatusForbidden, CodeForbidden, msg)
+		return false
+	}
+
+	return true
 }

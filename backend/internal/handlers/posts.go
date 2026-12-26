@@ -118,7 +118,7 @@ func PostNewPost(s *database.Store) func(*gin.Context) {
 }
 
 // PutPostByID handles PUT /posts/:id
-// Returns 400 for malformed JSON or invalid rquests, 404 for missing post
+// Returns 400 for malformed JSON or invalid rquests, 403 for unauthorised modification, 404 for missing post
 func PutPostByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		var request models.UpdatePostRequest
@@ -140,11 +140,16 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the post even exists
-		if _, err := s.GetPostByID(postID); err != nil {
+		// See if the post even exists and is yours
+		if post, err := s.GetPostByID(postID); err != nil {
 			// Post not found case
 			if errors.Is(err, database.ErrPostNotFound) {
 				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
+				return
+			}
+
+			// Not your post case
+			if !checkOwner(c, post.ID, "You can only modify your own post") {
 				return
 			}
 
@@ -153,8 +158,6 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to update post")
 			return
 		}
-
-		//TODO: Authorisation checks
 
 		if err := s.UpdatePost(request, postID); err != nil {
 			if errors.Is(err, database.ErrPostNotFound) {
@@ -179,7 +182,7 @@ func PutPostByID(s *database.Store) func(*gin.Context) {
 }
 
 // DeletePostByID handles DELETE /posts/:id
-// Returns 400 for invalid ID, 404 for post not found
+// Returns 400 for invalid ID, 403 for unauthorised delete, 404 for post not found
 func DeletePostByID(s *database.Store) func(*gin.Context) {
 	return func(c *gin.Context) {
 		postID, err := parseID(c)
@@ -187,11 +190,16 @@ func DeletePostByID(s *database.Store) func(*gin.Context) {
 			return
 		}
 
-		// See if the post even exists
-		if _, err := s.GetPostByID(postID); err != nil {
+		// See if the post even exists and is yours
+		if post, err := s.GetPostByID(postID); err != nil {
 			// Post not found case
 			if errors.Is(err, database.ErrPostNotFound) {
 				respondError(c, http.StatusNotFound, CodePostNotFound, "Post not found")
+				return
+			}
+
+			// Not your post case
+			if !checkOwner(c, post.ID, "You can only delete your own post") {
 				return
 			}
 
@@ -200,8 +208,6 @@ func DeletePostByID(s *database.Store) func(*gin.Context) {
 			respondError(c, http.StatusInternalServerError, CodeInternalError, "Unable to delete post")
 			return
 		}
-
-		// TODO: Authorisation checks
 
 		if err := s.DeletePost(postID); err != nil {
 			if errors.Is(err, database.ErrPostNotFound) {
